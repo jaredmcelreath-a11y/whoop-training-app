@@ -723,13 +723,14 @@ describe("run focus (season.runFocus)", () => {
     );
   const longRun = (w: PlannedSessionDraft[]) => ofKind(w, "run").find((r) => r.details.long);
 
-  it("plans 3 runs and at most 2 swims and 2 rides, the rides split evenly", () => {
+  it("plans 3 runs and at most 2 swims and 2 rides, the easy ride shorter than the long one", () => {
     const w = week(8, null);
     expect(ofKind(w, "run")).toHaveLength(RF.runsPerWeek);
     expect(ofKind(w, "swim").length).toBeLessThanOrEqual(RF.maintenanceSessions);
-    const rides = ofKind(w, "bike").map((r) => r.durationMin);
+    const rides = ofKind(w, "bike");
     expect(rides.length).toBeLessThanOrEqual(RF.maintenanceSessions);
-    expect(Math.max(...rides) - Math.min(...rides)).toBeLessThanOrEqual(WT.roundToMin);
+    const long = rides.find((r) => r.details.long)!.durationMin;
+    for (const r of rides.filter((x) => !x.details.long)) expect(r.durationMin).toBeLessThanOrEqual(Math.floor(long * RF.maintenanceEasyOfLong.bike));
   });
 
   it("caps each maintenance ride and swim, dropping the rest", () => {

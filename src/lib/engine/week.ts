@@ -244,11 +244,14 @@ export function buildWeek(input: BuildWeekInput): PlannedSessionDraft[] {
       const room = total - (n - 1) * RF.minRunMin;
       longMin = Math.max(Math.round(total * longShareFor(n, sport, progress)), Math.min(room, Math.round(fullRunMin(total) * RF.longRunMaxShare)));
     } else if (focusRuns) {
-      // Maintenance swims and rides, split evenly so dropping a session doesn't grow the long one,
-      // and each at most maintenanceMaxMin: what doesn't fit is dropped, not moved.
+      // Maintenance swims and rides: the long one at most maintenanceMaxMin, the others at most
+      // maintenanceEasyOfLong of it, so dropping a session doesn't grow the long one. What doesn't
+      // fit is dropped, not moved.
+      const m = sport as "swim" | "bike";
+      const easyOfLong = RF.maintenanceEasyOfLong[m];
       n = Math.min(n, RF.maintenanceSessions);
-      total = Math.min(total, n * RF.maintenanceMaxMin[sport as "swim" | "bike"]);
-      longMin = Math.ceil(total / n);
+      longMin = Math.min(RF.maintenanceMaxMin[m], Math.ceil(total / (1 + easyOfLong * (n - 1))));
+      total = Math.min(total, longMin + (n - 1) * Math.floor(longMin * easyOfLong));
     }
     // The long swim goes on the least busy day away from the long run and long ride.
     if (sport === "swim") {
