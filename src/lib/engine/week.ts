@@ -225,7 +225,7 @@ export function buildWeek(input: BuildWeekInput): PlannedSessionDraft[] {
   };
 
   for (const sport of SPORTS) {
-    const total = minutes[sport];
+    let total = minutes[sport];
     if (total <= 0) continue;
     const [lo, hi] = WT.sessionsPerWeek[sport];
     // A recovery week keeps the full week's session count, each session shorter: counting from its
@@ -244,8 +244,10 @@ export function buildWeek(input: BuildWeekInput): PlannedSessionDraft[] {
       const room = total - (n - 1) * RF.minRunMin;
       longMin = Math.max(Math.round(total * longShareFor(n, sport, progress)), Math.min(room, Math.round(fullRunMin(total) * RF.longRunMaxShare)));
     } else if (focusRuns) {
-      // Maintenance swims and rides, split evenly so dropping a session doesn't grow the long one.
+      // Maintenance swims and rides, split evenly so dropping a session doesn't grow the long one,
+      // and each at most maintenanceMaxMin: what doesn't fit is dropped, not moved.
       n = Math.min(n, RF.maintenanceSessions);
+      total = Math.min(total, n * RF.maintenanceMaxMin[sport as "swim" | "bike"]);
       longMin = Math.ceil(total / n);
     }
     // The long swim goes on the least busy day away from the long run and long ride.

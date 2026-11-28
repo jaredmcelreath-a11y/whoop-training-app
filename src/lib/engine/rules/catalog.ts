@@ -400,6 +400,7 @@ type RunFocusParams = {
   longRunGrowthPct: number;
   easyRunMaxOfLong: number;
   maintenanceSessions: number;
+  maintenanceMaxMin: { swim: number; bike: number };
   qualityFromWeeksBefore: number;
   racePaceFromWeeksBefore: number;
   timeTrialWeeksBefore: number;
@@ -676,7 +677,7 @@ export const RULES = deepFreeze({
     id: "season.runFocus",
     area: "season",
     statement:
-      "When a half marathon is set, the 12 weeks before it focus on running. Running gets 45% of endurance time over 3 runs, and weekly run minutes may rise 30% over last week's. The long run takes up to 55% of the week's running and may be 15% longer than the longest run of the past 30 days, recovery weeks included; other runs stay within 75% of it, and a recovery week shortens them and never runs more than the week before. Swims and rides drop to 2 each, split evenly. From 7 weeks out one run a week is a quality run: tempo, then race pace from 4 weeks out, with a 5K time trial 5 weeks out that is never longer than that week's long run. The Lower day is lighter from 2 weeks out. Race week runs at 50% with no long run, the race is on its date, and the week after is a recovery week.",
+      "When a half marathon is set, the 12 weeks before it focus on running. Running gets 45% of endurance time over 3 runs, and weekly run minutes may rise 30% over last week's. The long run takes up to 55% of the week's running and may be 15% longer than the longest run of the past 30 days, recovery weeks included; other runs stay within 75% of it, and a recovery week shortens them and never runs more than the week before. Swims and rides drop to 2 each, split evenly, a swim at most 45 min and a ride at most 75 min. From 7 weeks out one run a week is a quality run: tempo, then race pace from 4 weeks out, with a 5K time trial 5 weeks out that is never longer than that week's long run. The Lower day is lighter from 2 weeks out. Race week runs at 50% with no long run, the race is on its date, and the week after is a recovery week.",
     why: "Running more often and longer is what readies you for a half; easy volume carries most of it.",
     params: {
       weeksBefore: 12,
@@ -688,6 +689,7 @@ export const RULES = deepFreeze({
       longRunGrowthPct: 15,
       easyRunMaxOfLong: 0.75,
       maintenanceSessions: 2,
+      maintenanceMaxMin: { swim: 45, bike: 75 },
       qualityFromWeeksBefore: 7,
       racePaceFromWeeksBefore: 4,
       timeTrialWeeksBefore: 5,
@@ -732,7 +734,7 @@ export const RULES = deepFreeze({
       }),
     ],
     caveat:
-      "The owner chose a 15% long-run step to be ready for a February half, knowing Frandsen 2025 (context) found more injuries when one run was over 10% longer than the longest of the past 30 days. The 30% weekly cap is where Nielsen 2014 (context) saw more injuries in novices. Ramskov 2018 (context) found progressing intensity caused no more injuries than progressing volume, which supports adding a quality run. The 45% run share, 3 runs, 55% long-run share, 75% easy-run limit, quality timing, time trial, lighter Lower day and 50% race week are coaching practice.",
+      "The owner chose a 15% long-run step to be ready for a February half, knowing Frandsen 2025 (context) found more injuries when one run was over 10% longer than the longest of the past 30 days. The 30% weekly cap is where Nielsen 2014 (context) saw more injuries in novices. Ramskov 2018 (context) found progressing intensity caused no more injuries than progressing volume, which supports adding a quality run. The 45% run share, 3 runs, 55% long-run share, 75% easy-run limit, maintenance session limits, quality timing, time trial, lighter Lower day and 50% race week are coaching practice.",
   }),
 
   "strain.dailyTarget": rule<StrainTargetParams>({

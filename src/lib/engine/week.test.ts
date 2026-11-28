@@ -732,6 +732,12 @@ describe("run focus (season.runFocus)", () => {
     expect(Math.max(...rides) - Math.min(...rides)).toBeLessThanOrEqual(WT.roundToMin);
   });
 
+  it("caps each maintenance ride and swim, dropping the rest", () => {
+    const w = week(8, null, { targets: { ...targets, bikeMin: 200, swimMin: 120 } });
+    for (const r of ofKind(w, "bike")) expect(r.durationMin).toBeLessThanOrEqual(RF.maintenanceMaxMin.bike);
+    for (const r of ofKind(w, "swim")) expect(r.durationMin).toBeLessThanOrEqual(RF.maintenanceMaxMin.swim);
+  });
+
   it("grows the long run to 15% over the longest recent run, even in a recovery week", () => {
     const cap = Math.floor(50 * (1 + RF.longRunGrowthPct / 100));
     expect(longRun(week(8, null))!.durationMin).toBe(cap);
