@@ -20,7 +20,7 @@ const SETTINGS: PlanSettings = {
   poolLengthM: 25,
   wakeTime: null,
   painSide: null,
-  poolUnit: "yd", startSwimSecPer100Yd: null, startRunSecPerMi: null, startBikeMph: null, goalSec: null, painMonitoring: true, liftsSince: null,
+  poolUnit: "yd", startSwimSecPer100Yd: null, startRunSecPerMi: null, startBikeMph: null, goalSec: null, painMonitoring: true, liftsSince: null, runRaceDate: null, runRaceGoalSecPerMi: null,
 };
 
 const WEEK = "2026-11-16"; // a Monday
@@ -697,5 +697,80 @@ describe("recovery week (season.recoveryWeek)", () => {
 
   it("never makes the long ride longer than the full week's", () => {
     expect(longRide(week(true, cut))).toBeLessThan(longRide(week(false, normal)));
+  });
+});
+
+describe("run focus (season.runFocus)", () => {
+  const RF = RULES["season.runFocus"].params;
+  // Invented: a Sunday half marathon on 2027-02-14 (race week starts 2027-02-08), long run Monday.
+  const HM: Partial<PlanSettings> = { runRaceDate: "2027-02-14", runRaceGoalSecPerMi: 570, longRunDow: 0, restDow: 6, longRideDow: 5 };
+  const monday = (weeksBefore: number) => new Date(Date.UTC(2027, 1, 8 - 7 * weeksBefore)).toISOString().slice(0, 10);
+  const focusOf = (weeksBefore: number, quality: "tempo" | "racePace" | "timeTrial" | null = null) => ({
+    weeksBefore,
+    quality,
+    raceDow: weeksBefore === 0 ? 6 : null,
+    postRace: false,
+    lighterLower: false,
+  });
+  const targets = { enduranceMin: 330, runMin: 130, swimMin: 60, bikeMin: 140 };
+  const week = (weeksBefore: number, quality: "tempo" | "racePace" | "timeTrial" | null, over: Partial<BuildWeekInput> = {}) =>
+    buildWeek(
+      input(
+        { name: "focus", weekIndex: 10, phase: "base", recovery: false, targets },
+        { weekStart: monday(weeksBefore), runFocus: focusOf(weeksBefore, quality), longestRunMinLastLookback: 50, ...over },
+        HM,
+      ),
+    );
+  const longRun = (w: PlannedSessionDraft[]) => ofKind(w, "run").find((r) => r.details.long);
+
+  it("plans 3 runs and at most 2 swims and 2 rides, the rides split evenly", () => {
+    const w = week(8, null);
+    expect(ofKind(w, "run")).toHaveLength(RF.runsPerWeek);
+    expect(ofKind(w, "swim").length).toBeLessThanOrEqual(RF.maintenanceSessions);
+    const rides = ofKind(w, "bike").map((r) => r.durationMin);
+    expect(rides.length).toBeLessThanOrEqual(RF.maintenanceSessions);
+    expect(Math.max(...rides) - Math.min(...rides)).toBeLessThanOrEqual(WT.roundToMin);
+  });
+
+  it("grows the long run to 15% over the longest recent run, even in a recovery week", () => {
+    const cap = Math.floor(50 * (1 + RF.longRunGrowthPct / 100));
+    expect(longRun(week(8, null))!.durationMin).toBe(cap);
+    const rec = week(8, null, { recovery: true, targets: { ...targets, runMin: 110 } });
+    expect(longRun(rec)!.durationMin).toBe(cap);
+  });
+
+  it("keeps easy runs within 75% of the long run", () => {
+    const w = week(8, null, { targets: { ...targets, runMin: 200 } });
+    const long = longRun(w)!.durationMin;
+    for (const r of ofKind(w, "run").filter((x) => !x.details.long)) expect(r.durationMin).toBeLessThanOrEqual(Math.floor(long * RF.easyRunMaxOfLong));
+  });
+
+  it("adds a tempo run, then race-pace work at the goal pace", () => {
+    expect(ofKind(week(7, "tempo"), "run").some((r) => r.intensity === "tempo")).toBe(true);
+    const rp = ofKind(week(3, "racePace"), "run").find((r) => r.details.racePace);
+    expect(rp?.details.racePace).toEqual({ secPerMi: 570 });
+    expect(String(rp?.details.note)).toContain("9:30/mi");
+  });
+
+  it("drops the quality run in a recovery week", () => {
+    const w = week(7, "tempo", { recovery: true, targets: { ...targets, runMin: 110 } });
+    expect(ofKind(w, "run").some((r) => HARD.has(r.intensity))).toBe(false);
+  });
+
+  it("plans a 5K time trial no longer than the week's long run", () => {
+    const w = week(5, "timeTrial");
+    const trial = ofKind(w, "run").find((r) => r.details.timeTrial)!;
+    expect(trial.title).toMatch(/5K time trial/);
+    expect(trial.durationMin).toBeLessThanOrEqual(longRun(w)!.durationMin);
+  });
+
+  it("race week: the half marathon on its date, no long run and no Lower day", () => {
+    const w = week(0, null);
+    const race = w.find((s) => s.details.race);
+    expect(race?.kind).toBe("run");
+    expect(race?.localDate).toBe("2027-02-14");
+    expect(race?.durationMin).toBe(Math.round((RF.raceMi * 570) / 60));
+    expect(ofKind(w, "run").filter((r) => !r.details.race).some((r) => r.details.long)).toBe(false);
+    expect(strength(w).some((x) => templateOf(x) === "lower")).toBe(false);
   });
 });

@@ -92,6 +92,54 @@ export function seasonCalendar(s: Pick<PlanSettings, "seasonStart" | "raceDate">
   return { weeks };
 }
 
+export type RunFocusQuality = "tempo" | "racePace" | "timeTrial";
+
+/** One week of a half-marathon focus block (season.runFocus). */
+export type RunFocusWeek = {
+  /** Weeks until the half marathon's week: 0 is race week, -1 the week after. */
+  weeksBefore: number;
+  /** The week's quality run, or null. Recovery weeks get none (the caller drops it). */
+  quality: RunFocusQuality | null;
+  /** Day of the race in race week (0 = Monday), else null. */
+  raceDow: number | null;
+  /** The week after the race: a recovery week. */
+  postRace: boolean;
+  /** The Lower day uses recovery-week sets. */
+  lighterLower: boolean;
+};
+
+/**
+ * The half-marathon focus for the week starting `weekStart` (a Monday), or null outside it: the
+ * weeksBefore weeks before race week, race week itself and the week after.
+ */
+export function runFocusWeek(s: Pick<PlanSettings, "runRaceDate">, weekStart: string): RunFocusWeek | null {
+  if (!s.runRaceDate) return null;
+  const P = RULES["season.runFocus"].params;
+  const race = parseDate(s.runRaceDate);
+  const raceWeek = mondayOnOrBefore(race);
+  const w = Math.round((raceWeek - parseDate(weekStart)) / (DAYS_PER_WEEK * MS_PER_DAY));
+  if (w > P.weeksBefore || w < -1) return null;
+  const quality: RunFocusQuality | null =
+    w === P.timeTrialWeeksBefore ? "timeTrial" : w >= 1 && w <= P.racePaceFromWeeksBefore ? "racePace" : w >= 1 && w <= P.qualityFromWeeksBefore ? "tempo" : null;
+  return {
+    weeksBefore: w,
+    quality,
+    raceDow: w === 0 ? Math.round((race - raceWeek) / MS_PER_DAY) : null,
+    postRace: w === -1,
+    lighterLower: w >= 1 && w <= P.lighterLowerWeeksBefore,
+  };
+}
+
+/**
+ * Run minutes kept in a recovery week of the focus: the long run keeps growing, so only the
+ * other runs take the recovery cut.
+ */
+export function focusRecoveryRunFactor(): number {
+  const { longRunMaxShare } = RULES["season.runFocus"].params;
+  const { volumeFactor } = RULES["season.recoveryWeek"].params;
+  return longRunMaxShare + (1 - longRunMaxShare) * volumeFactor;
+}
+
 /**
  * Planned endurance minutes before any cap: linear from startHours (week 0) to peakHours at
  * the first peak week, held through peak; taper and race weeks get the taper factor.
@@ -154,7 +202,15 @@ function rampReference(cal: SeasonCalendar, weekIndex: number, actuals: number[]
  * With no history the caps are the season's start values. Outputs are floored to whole minutes
  * so rounding never breaks a cap.
  */
-export type WeeklyTargetOptions = { jointStatus?: PlanSettings["jointStatus"] };
+export type WeeklyTargetOptions = {
+  jointStatus?: PlanSettings["jointStatus"];
+  /**
+   * season.runFocus: run share and weekly run cap come from the focus; a recovery week cuts
+   * only the runs other than the long run; race week runs at raceWeekFactor (no recovery cut);
+   * the week after the race is a recovery week.
+   */
+  runFocus?: RunFocusWeek | null;
+};
 
 export function weeklyTargets(
   cal: SeasonCalendar,
@@ -173,6 +229,11 @@ export function weeklyTargets(
   const lc = RULES["volume.loadCheck"].params;
   const { volumeFactor } = RULES["season.recoveryWeek"].params;
   const week = weekAt(cal, weekIndex);
+  const focus = opts.runFocus ?? null;
+  const RF = RULES["season.runFocus"].params;
+  const raceWeek = focus?.weeksBefore === 0;
+  const recovery = raceWeek ? false : week.recovery || (focus?.postRace ?? false);
+  const runPct = focus && !focus.postRace ? RF.maxWeeklyIncreasePct : Math.min(run.maxWeeklyIncreasePct, run.absoluteCapWeeklyIncreasePct);
 
   const startMin = end.startHours * MIN_PER_HOUR;
   const peakMin = end.peakHours * MIN_PER_HOUR;
@@ -193,11 +254,9 @@ export function weeklyTargets(
   const runCap =
     runRef === undefined
       ? run.startMinPerWeek
-      : runRef *
-        (1 +
-          (Math.min(run.maxWeeklyIncreasePct, run.absoluteCapWeeklyIncreasePct) * runIncreaseScale) / PERCENT);
+      : runRef * (1 + (runPct * runIncreaseScale) / PERCENT);
   const runReentry = runRef !== undefined && runRef < run.reentryBelowFraction * run.startMinPerWeek;
-  const share = weekIndex < split.earlyWeeks ? split.earlyRunShare : split.run;
+  const share = focus && !focus.postRace ? RF.runShare : weekIndex < split.earlyWeeks ? split.earlyRunShare : split.run;
 
   // Load check: hold at last week's actual. Applied after the floor, so the hold always wins.
   const recent = history.strainRatio.slice(-lc.weeks);
@@ -211,9 +270,15 @@ export function weeklyTargets(
   let runMin = runReentry ? Math.max(runCapped, Math.min(runRamp, run.startMinPerWeek)) : runCapped;
   if (overloaded && runLast !== undefined) runMin = Math.min(runMin, runLast);
 
-  if (week.recovery) {
+  if (recovery) {
     endurance *= volumeFactor;
-    runMin *= volumeFactor;
+    runMin *= focus && !focus.postRace ? focusRecoveryRunFactor() : volumeFactor;
+    // A focus recovery week keeps the long run growing, but never runs more than last week.
+    if (focus && !focus.postRace && runLast !== undefined) runMin = Math.min(runMin, runLast);
+  }
+  if (raceWeek) {
+    endurance *= RF.raceWeekFactor;
+    runMin *= RF.raceWeekFactor;
   }
 
   const enduranceMin = Math.floor(endurance);

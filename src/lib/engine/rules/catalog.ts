@@ -390,6 +390,27 @@ type SeasonPhasesParams = { taperWeeks: number; peakWeeks: number; buildWeeks: n
 type GainPhaseParams = { maxWeeks: number };
 type RecoveryWeekParams = { every: number; volumeFactor: number };
 type RaceWeekParams = { shakeoutMin: number; noLiftDaysBefore: number };
+type RunFocusParams = {
+  weeksBefore: number;
+  runShare: number;
+  maxWeeklyIncreasePct: number;
+  runsPerWeek: number;
+  minRunMin: number;
+  longRunMaxShare: number;
+  longRunGrowthPct: number;
+  easyRunMaxOfLong: number;
+  maintenanceSessions: number;
+  qualityFromWeeksBefore: number;
+  racePaceFromWeeksBefore: number;
+  timeTrialWeeksBefore: number;
+  trialKm: number;
+  trialWarmUpMin: number;
+  trialCoolDownMin: number;
+  trialMinEasyMin: number;
+  lighterLowerWeeksBefore: number;
+  raceWeekFactor: number;
+  raceMi: number;
+};
 type EnduranceVolumeParams = {
   startHours: number;
   peakHours: number;
@@ -650,6 +671,68 @@ export const RULES = deepFreeze({
     citations: [ctx(BOSQUET_2007), ctx(MUJIKA_PADILLA_2003)],
     caveat:
       "Race-week details are coaching practice. The taper studies (context) back cutting volume while keeping some intensity, but no trial sets the shakeout length or how many days without lifting.",
+  }),
+  "season.runFocus": rule<RunFocusParams>({
+    id: "season.runFocus",
+    area: "season",
+    statement:
+      "When a half marathon is set, the 12 weeks before it focus on running. Running gets 45% of endurance time over 3 runs, and weekly run minutes may rise 30% over last week's. The long run takes up to 55% of the week's running and may be 15% longer than the longest run of the past 30 days, recovery weeks included; other runs stay within 75% of it, and a recovery week shortens them and never runs more than the week before. Swims and rides drop to 2 each, split evenly. From 7 weeks out one run a week is a quality run: tempo, then race pace from 4 weeks out, with a 5K time trial 5 weeks out that is never longer than that week's long run. The Lower day is lighter from 2 weeks out. Race week runs at 50% with no long run, the race is on its date, and the week after is a recovery week.",
+    why: "Running more often and longer is what readies you for a half; easy volume carries most of it.",
+    params: {
+      weeksBefore: 12,
+      runShare: 0.45,
+      maxWeeklyIncreasePct: 30,
+      runsPerWeek: 3,
+      minRunMin: 15,
+      longRunMaxShare: 0.55,
+      longRunGrowthPct: 15,
+      easyRunMaxOfLong: 0.75,
+      maintenanceSessions: 2,
+      qualityFromWeeksBefore: 7,
+      racePaceFromWeeksBefore: 4,
+      timeTrialWeeksBefore: 5,
+      trialKm: 5,
+      trialWarmUpMin: 10,
+      trialCoolDownMin: 10,
+      trialMinEasyMin: 5,
+      lighterLowerWeeksBefore: 2,
+      raceWeekFactor: 0.5,
+      raceMi: 13.1,
+    },
+    evidence: "practice",
+    citations: [
+      ctx({
+        authors: "Schuster Brandt Frandsen J, Hulme A, Parner ET, Møller M, et al. (Nielsen RO senior author)",
+        year: 2025,
+        title: "How much running is too much? Identifying high-risk running sessions in a 5200-person cohort study",
+        venue: "Br J Sports Med 59(17):1203-1210",
+        url: "https://doi.org/10.1136/bjsports-2024-109380",
+        doi: "10.1136/bjsports-2024-109380",
+        evidence: "trial",
+      }),
+      ctx({
+        authors: "Nielsen RØ, Parner ET, Nohr EA, Sørensen H, Lind M, Rasmussen S",
+        year: 2014,
+        title:
+          "Excessive progression in weekly running distance and risk of running-related injuries: an association which varies according to type of injury",
+        venue: "J Orthop Sports Phys Ther 44(10):739-47",
+        url: "https://doi.org/10.2519/jospt.2014.5164",
+        doi: "10.2519/jospt.2014.5164",
+        evidence: "trial",
+      }),
+      ctx({
+        authors: "Ramskov D, et al. (Nielsen RO senior author)",
+        year: 2018,
+        title:
+          "Run Clever - No difference in risk of injury when comparing progression in running volume and running intensity in recreational runners: a randomised trial",
+        venue: "BMJ Open Sport Exerc Med 4(1):e000333",
+        url: "https://doi.org/10.1136/bmjsem-2017-000333",
+        doi: "10.1136/bmjsem-2017-000333",
+        evidence: "trial",
+      }),
+    ],
+    caveat:
+      "The owner chose a 15% long-run step to be ready for a February half, knowing Frandsen 2025 (context) found more injuries when one run was over 10% longer than the longest of the past 30 days. The 30% weekly cap is where Nielsen 2014 (context) saw more injuries in novices. Ramskov 2018 (context) found progressing intensity caused no more injuries than progressing volume, which supports adding a quality run. The 45% run share, 3 runs, 55% long-run share, 75% easy-run limit, quality timing, time trial, lighter Lower day and 50% race week are coaching practice.",
   }),
 
   "strain.dailyTarget": rule<StrainTargetParams>({

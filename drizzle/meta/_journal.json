@@ -134,6 +134,13 @@
       "when": 1794271459121,
       "tag": "0018_common_vision",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1795906863936,
+      "tag": "0019_crazy_nitro",
+      "breakpoints": true
     }
   ]
 }

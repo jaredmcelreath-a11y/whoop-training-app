@@ -39,7 +39,7 @@ const CURRENT: PlanSettings = {
   poolLengthM: 22.86,
   wakeTime: null,
   painSide: null,
-  poolUnit: "yd", startSwimSecPer100Yd: null, startRunSecPerMi: null, startBikeMph: null, goalSec: null, painMonitoring: true, liftsSince: null,
+  poolUnit: "yd", startSwimSecPer100Yd: null, startRunSecPerMi: null, startBikeMph: null, goalSec: null, painMonitoring: true, liftsSince: null, runRaceDate: null, runRaceGoalSecPerMi: null,
 };
 
 function form(entries: Record<string, string>): FormData {
@@ -430,5 +430,23 @@ describe("sessionMetaLabel", () => {
     expect(sessionMetaLabel("run", "easy")).toBe("Easy");
     expect(sessionMetaLabel("bike", "z2")).toBe("Zone 2");
     expect(sessionMetaLabel("strength", "strength")).toBe("Strength");
+  });
+});
+
+describe("settingsFromForm half marathon", () => {
+  it("reads the date and goal pace, blank clears both", () => {
+    const r = settingsFromForm(form({ ...VALID, runRaceDate: "2027-02-14", runRaceGoal: "9:30" }), CURRENT);
+    expect(r.ok && r.settings.runRaceDate).toBe("2027-02-14");
+    expect(r.ok && r.settings.runRaceGoalSecPerMi).toBe(570);
+    const blank = settingsFromForm(form({ ...VALID }), CURRENT);
+    expect(blank.ok && blank.settings.runRaceDate).toBeNull();
+    expect(blank.ok && blank.settings.runRaceGoalSecPerMi).toBeNull();
+  });
+
+  it("refuses a half marathon after race day or a bad pace", () => {
+    const late = settingsFromForm(form({ ...VALID, runRaceDate: "2030-01-05" }), CURRENT);
+    expect(late.ok).toBe(false);
+    const pace = settingsFromForm(form({ ...VALID, runRaceDate: "2027-02-14", runRaceGoal: "fast" }), CURRENT);
+    expect(pace.ok).toBe(false);
   });
 });

@@ -32,6 +32,10 @@ export type PlanSettings = {
   painMonitoring: boolean;
   /** Progress lift charts leave out sets before this date (a gym change); null shows all. */
   liftsSince: string | null;
+  /** A half marathon before the main race (season.runFocus); null means none. */
+  runRaceDate: string | null;
+  /** Its goal pace in seconds per mile; null means no goal. */
+  runRaceGoalSecPerMi: number | null;
 };
 
 export const DEFAULT_RACE_DATE = "2027-10-17";
@@ -93,6 +97,8 @@ export const PlanSettingsInput = z
       .optional(),
     painMonitoring: z.boolean().optional(),
     liftsSince: dateStr.nullable().optional(),
+    runRaceDate: dateStr.nullable().optional(),
+    runRaceGoalSecPerMi: z.number().int().min(RUN_PACE_S[0]).max(RUN_PACE_S[1]).nullable().optional(),
   })
   .superRefine((v, ctx) => {
     const weeks = daysBetween(v.seasonStart, v.raceDate) / DAYS_PER_WEEK;
@@ -117,6 +123,9 @@ export const PlanSettingsInput = z
         path: ["secondRestDow"],
         message: "The second rest day must differ from the long ride, long run and rest day",
       });
+    }
+    if (v.runRaceDate && (v.runRaceDate <= v.seasonStart || v.runRaceDate >= v.raceDate)) {
+      ctx.addIssue({ code: "custom", path: ["runRaceDate"], message: "The half marathon must fall between the season start and race day" });
     }
     v.windows.forEach((w, i) => {
       if (w.start >= w.end) {
@@ -154,6 +163,8 @@ function toSettings(r: typeof planSettings.$inferSelect): PlanSettings {
     goalSec: r.goalSec ?? null,
     painMonitoring: r.painMonitoring,
     liftsSince: r.liftsSince ?? null,
+    runRaceDate: r.runRaceDate ?? null,
+    runRaceGoalSecPerMi: r.runRaceGoalSecPerMi ?? null,
   };
 }
 
@@ -210,6 +221,8 @@ export async function updatePlanSettings(
       goalSec: parsed.data.goalSec ?? null,
       painMonitoring: parsed.data.painMonitoring ?? true,
       liftsSince: parsed.data.liftsSince ?? null,
+      runRaceDate: parsed.data.runRaceDate ?? null,
+      runRaceGoalSecPerMi: parsed.data.runRaceGoalSecPerMi ?? null,
       updatedAt: new Date(),
     })
     .where(eq(planSettings.id, 1))

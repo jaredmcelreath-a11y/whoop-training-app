@@ -101,6 +101,21 @@ export function PlanSettingsForm({ settings }: { settings: PlanSettings }) {
         </p>
       </fieldset>
 
+      <fieldset className={styles.field}>
+        <legend className={styles.label}>Half Marathon</legend>
+        <label className={styles.field}>
+          <span className={styles.label}>Date</span>
+          <input type="date" name="runRaceDate" defaultValue={settings.runRaceDate ?? ""} className={styles.input} />
+        </label>
+        <label className={styles.field}>
+          <span className={styles.label}>Goal Pace (per mile)</span>
+          <input name="runRaceGoal" placeholder="9:30" autoComplete="off" defaultValue={formatClock(settings.runRaceGoalSecPerMi, "pace")} className={styles.input} />
+        </label>
+        <p className={styles.disclaimer}>
+          The weeks before it focus on running: 3 runs a week, a growing long run, a weekly quality run, a 5K time trial and a taper. Swims and rides drop to maintenance. Blank for none.
+        </p>
+      </fieldset>
+
       <label className={styles.field}>
         <span className={styles.label}>Lift Charts From</span>
         <input type="date" name="liftsSince" defaultValue={settings.liftsSince ?? ""} className={styles.input} />

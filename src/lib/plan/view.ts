@@ -434,6 +434,8 @@ const FIELD_LABEL: Record<string, string> = {
   startBikeMph: "Starting bike speed",
   goalSec: "Race goal",
   liftsSince: "Lift charts from",
+  runRaceDate: "Half marathon date",
+  runRaceGoalSecPerMi: "Half marathon goal pace",
 };
 
 const S_PER_MIN = 60;
@@ -497,9 +499,10 @@ export function settingsFromForm(f: FormData, current: PlanSettings): FormResult
   const swim = clock("startSwim", "pace", "Starting swim pace");
   const run = clock("startRun", "pace", "Starting run pace");
   const goal = clock("goal", "goal", "Race goal");
+  const hmPace = clock("runRaceGoal", "pace", "Half marathon goal pace");
   const bikeRaw = str(f, "startBike");
   const bike = bikeRaw ? parseNumber(bikeRaw) : null;
-  for (const c of [swim, run, goal]) if ("error" in c) return { ok: false, error: c.error as string };
+  for (const c of [swim, run, goal, hmPace]) if ("error" in c) return { ok: false, error: c.error as string };
   if (bikeRaw && (bike === null || Number.isNaN(bike))) return { ok: false, error: "Starting bike speed: use mph, like 16" };
 
   const parsed = PlanSettingsInput.safeParse({
@@ -521,6 +524,8 @@ export function settingsFromForm(f: FormData, current: PlanSettings): FormResult
     goalSec: "value" in goal ? goal.value : null,
     painMonitoring: f.get("painMonitoring") === "on",
     liftsSince: str(f, "liftsSince") || null,
+    runRaceDate: str(f, "runRaceDate") || null,
+    runRaceGoalSecPerMi: "value" in hmPace ? hmPace.value : null,
   });
   if (!parsed.success) {
     const msgs = parsed.error.issues.map((i) => {
@@ -544,6 +549,8 @@ export function settingsFromForm(f: FormData, current: PlanSettings): FormResult
       goalSec: parsed.data.goalSec ?? null,
       painMonitoring: parsed.data.painMonitoring ?? true,
       liftsSince: parsed.data.liftsSince ?? null,
+      runRaceDate: parsed.data.runRaceDate ?? null,
+      runRaceGoalSecPerMi: parsed.data.runRaceGoalSecPerMi ?? null,
     },
   };
 }

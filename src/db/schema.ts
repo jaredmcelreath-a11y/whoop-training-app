@@ -350,6 +350,10 @@ export const planSettings = pgTable(
     painMonitoring: boolean("pain_monitoring").notNull().default(true),
     /** Progress lift charts leave out sets before this date (a gym change); null shows all. */
     liftsSince: day("lifts_since"),
+    /** A half marathon before the main race (season.runFocus); null means none. */
+    runRaceDate: day("run_race_date"),
+    /** Its goal pace in seconds per mile; null means no goal. */
+    runRaceGoalSecPerMi: integer("run_race_goal_sec_per_mi"),
     updatedAt: ts("updated_at").notNull().defaultNow(),
   },
   (t) => [check("plan_settings_single_row", sql`${t.id} = 1`)],

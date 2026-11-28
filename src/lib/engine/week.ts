@@ -4,7 +4,7 @@
  * the rules that placed it. Pure: dates and data are parameters, every threshold is a rule param.
  */
 import { RULES, type RuleId } from "@/lib/engine/rules/catalog";
-import type { Phase, WeeklyTargets } from "@/lib/engine/season";
+import { focusRecoveryRunFactor, type Phase, type RunFocusWeek, type WeeklyTargets } from "@/lib/engine/season";
 import { planSwimSets } from "@/lib/engine/swim-sets";
 import { addDays } from "@/lib/log/dates";
 import type { PlanSettings } from "@/lib/plan/settings";
@@ -42,6 +42,8 @@ export type BuildWeekInput = {
   buildProgress?: number;
   /** Strength templates to place, in chronological order. Defaults to Upper A, Lower, Upper B. */
   strengthDays?: StrengthTemplate[];
+  /** season.runFocus: this week of a half-marathon block, or null/undefined outside one. */
+  runFocus?: RunFocusWeek | null;
 };
 
 type Sport = "swim" | "bike" | "run";
@@ -65,6 +67,8 @@ const HOURS_PER_DAY = 24;
 const WARMUP_COOLDOWN_PARTS = 2;
 const PERCENT = 100;
 const MONDAY = 1;
+const KM_PER_MI = 1.609344;
+const S_PER_MIN = 60;
 
 /** Placement order: the most constrained sport first. */
 const SPORTS: Sport[] = ["run", "bike", "swim"];
@@ -186,6 +190,12 @@ export function buildWeek(input: BuildWeekInput): PlannedSessionDraft[] {
   const SPACING = RULES["concurrent.spacing"].params;
   const JOINT = RULES["pain.jointStatus"].params;
   const LL = RULES["lower_leg.block"].params;
+  const RF = RULES["season.runFocus"].params;
+  const focus = input.runFocus ?? null;
+  // The block's own run rules apply through race week; the week after is a plain recovery week.
+  const focusRuns = focus !== null && !focus.postRace;
+  /** A focus week's run minutes before the recovery cut (the long run is sized from these). */
+  const fullRunMin = (total: number) => (recovery && focusRuns ? total / focusRecoveryRunFactor() : total);
 
   const status = settings.jointStatus;
   const runAllowed = status === "restricted" ? JOINT.restricted.run : true;
@@ -210,6 +220,7 @@ export function buildWeek(input: BuildWeekInput): PlannedSessionDraft[] {
     if (recovery) ids.push("season.recoveryWeek");
     if (taperLike) ids.push("season.phases");
     if (sport === "run" && walkRun) ids.push("volume.run");
+    if (focusRuns) ids.push("season.runFocus");
     return ids;
   };
 
@@ -220,8 +231,23 @@ export function buildWeek(input: BuildWeekInput): PlannedSessionDraft[] {
     // A recovery week keeps the full week's session count, each session shorter: counting from its
     // cut total would drop a session and hand its minutes to the long one.
     const fullTotal = recovery ? total / RULES["season.recoveryWeek"].params.volumeFactor : total;
-    const n = Math.min(hi, Math.max(lo, Math.round(fullTotal / WT.typicalSessionMin[sport])));
-    const longMin = Math.round(total * longShareFor(n, sport, progress));
+    let n = Math.min(hi, Math.max(lo, Math.round(fullTotal / WT.typicalSessionMin[sport])));
+    let longMin = Math.round(total * longShareFor(n, sport, progress));
+    if (focusRuns && sport === "run" && focus.weeksBefore === 0) {
+      // Race week: no long run; the race is the week's long effort.
+      n = Math.min(n, RF.runsPerWeek);
+      longMin = Math.round(total / n);
+    } else if (focusRuns && sport === "run") {
+      // season.runFocus: 3 runs once there are enough minutes for each to be worthwhile; the long
+      // run takes its share of the full week's running, so a recovery week cuts only the others.
+      n = fullRunMin(total) >= RF.runsPerWeek * RF.minRunMin ? RF.runsPerWeek : Math.min(n, RF.runsPerWeek);
+      const room = total - (n - 1) * RF.minRunMin;
+      longMin = Math.max(Math.round(total * longShareFor(n, sport, progress)), Math.min(room, Math.round(fullRunMin(total) * RF.longRunMaxShare)));
+    } else if (focusRuns) {
+      // Maintenance swims and rides, split evenly so dropping a session doesn't grow the long one.
+      n = Math.min(n, RF.maintenanceSessions);
+      longMin = Math.ceil(total / n);
+    }
     // The long swim goes on the least busy day away from the long run and long ride.
     if (sport === "swim") {
       const free = days.filter((d) => d !== longRunDow && d !== longRideDow);
@@ -285,7 +311,8 @@ export function buildWeek(input: BuildWeekInput): PlannedSessionDraft[] {
   // continuous running sessions) applies once running is continuous.
   if (longRun && lookback !== null && lookback > 0 && !walkRun) {
     // One short jog never caps every run below a first session's length.
-    runCap = Math.max(RUN.longRunCapFloorMin, Math.floor(lookback * (1 + RUN.longRunMaxIncreasePct / PERCENT)));
+    const growth = focusRuns ? RF.longRunGrowthPct : RUN.longRunMaxIncreasePct;
+    runCap = Math.max(RUN.longRunCapFloorMin, Math.floor(lookback * (1 + growth / PERCENT)));
     const runs = ofSport("run");
     let trimmed = 0;
     for (const r of runs) {
@@ -293,6 +320,7 @@ export function buildWeek(input: BuildWeekInput): PlannedSessionDraft[] {
         trimmed += r.durationMin - runCap;
         r.durationMin = runCap;
         pushRule(r.ruleIds, "volume.run");
+        if (focusRuns) pushRule(r.ruleIds, "season.runFocus");
       }
     }
     if (trimmed > 0) {
@@ -307,6 +335,16 @@ export function buildWeek(input: BuildWeekInput): PlannedSessionDraft[] {
         droppedMin: dropped,
       };
       pushRule(longRun.ruleIds, "volume.run");
+    }
+  }
+
+  // ---- 2a. season.runFocus: easy runs stay within easyRunMaxOfLong of the long run ----------
+  if (focusRuns && longRun && focus.weeksBefore !== 0) {
+    const most = Math.floor(longRun.durationMin * RF.easyRunMaxOfLong);
+    for (const r of ofSport("run")) {
+      if (r.long || r.durationMin <= most) continue;
+      r.durationMin = most;
+      pushRule(r.ruleIds, "season.runFocus");
     }
   }
 
@@ -338,6 +376,8 @@ export function buildWeek(input: BuildWeekInput): PlannedSessionDraft[] {
   for (const sport of SPORTS) {
     const lg = longOf(sport);
     if (!lg) continue;
+    // A focus long run is sized by season.runFocus and bounded by the single-run cap instead.
+    if (focusRuns && sport === "run") continue;
     const n = ofSport(sport).length;
     const bound = Math.round(minutes[sport] * longShareFor(n, sport, progress));
     if (lg.durationMin > bound) {
@@ -352,6 +392,14 @@ export function buildWeek(input: BuildWeekInput): PlannedSessionDraft[] {
   // down would freeze running.
   for (const sport of ["swim", "bike"] as const) roundSessions(ofSport(sport), WT.roundToMin);
 
+  // season.runFocus race week: no run is a long run (the race is the week's long effort).
+  if (focusRuns && focus.weeksBefore === 0) {
+    for (const r of ofSport("run")) {
+      r.long = false;
+      delete r.details.long;
+    }
+  }
+
   // ---- 4. Intensity -------------------------------------------------------------------------
   // A quality session keeps its full planned duration; only its hard block (details.hardMin)
   // counts against the (1 − lowShare) budget, and the rest is easy warm-up and cool-down.
@@ -365,7 +413,10 @@ export function buildWeek(input: BuildWeekInput): PlannedSessionDraft[] {
       .sort((a, b) => (lg ? circularGap(b.dow, lg.dow) - circularGap(a.dow, lg.dow) : 0) || a.dow - b.dow)[0];
   };
 
-  const quality: { sport: Sport; type: Hard }[] = [];
+  const quality: { sport: Sport; type: Hard; label?: string; racePace?: number }[] = [];
+  // season.runFocus: the week's quality run, never in a recovery week or while walk-running.
+  const focusQuality = focusRuns && !recovery && !walkRun && status !== "restricted" ? focus.quality : null;
+  const goalPace = settings.runRaceGoalSecPerMi ?? settings.startRunSecPerMi ?? RULES["race.projection"].params.defaultRunSecPerMi;
   // pain.jointStatus "restricted": no quality at all, so a tightening status never adds hard minutes.
   if (!recovery && status !== "restricted") {
     const pick = <T>(xs: T[]) => xs[weekIndex % xs.length];
@@ -376,7 +427,11 @@ export function buildWeek(input: BuildWeekInput): PlannedSessionDraft[] {
       if (!walkRun) quality.push({ sport: "run", type: "intervals" });
       quality.push({ sport: "bike", type: pick(BIKE_QUALITY) }, { sport: "swim", type: "intervals" });
     } else if (phase === "base" && !walkRun) {
-      const r = pickEasy("run");
+      if (focusQuality === "tempo") quality.push({ sport: "run", type: "tempo" });
+      if (focusQuality === "racePace") quality.push({ sport: "run", type: "tempo", label: `at race pace (${paceText(goalPace)}/mi)`, racePace: goalPace });
+      // With a quality run or time trial, strides go on the other easy run.
+      const easyRuns = ofSport("run").filter((c) => !c.long);
+      const r = focusQuality ? easyRuns.find((c) => c !== pickEasy("run")) : pickEasy("run");
       if (r) {
         r.details.strides = { reps: WT.strides.reps, seconds: WT.strides.seconds, note: "Strides at the end, easy jog between" };
         pushRule(r.ruleIds, "intensity.distribution");
@@ -405,11 +460,33 @@ export function buildWeek(input: BuildWeekInput): PlannedSessionDraft[] {
     const spare = c.durationMin - hardMin - WT.minWarmUpMin - WT.minCoolDownMin;
     const coolDown = WT.minCoolDownMin + Math.floor(spare / WARMUP_COOLDOWN_PARTS);
     const warmUp = c.durationMin - hardMin - coolDown;
-    const parts = [`${warmUp} min warm-up`, `${hardMin} min ${q.type}`, `${coolDown} min cool-down`];
+    const parts = [`${warmUp} min warm-up`, `${hardMin} min ${q.label ?? q.type}`, `${coolDown} min cool-down`];
     c.details.hardMin = hardMin;
+    if (q.racePace !== undefined) c.details.racePace = { secPerMi: q.racePace };
+    if (focusRuns && q.sport === "run") pushRule(c.ruleIds, "season.runFocus");
     c.details.structure = { warmUpMin: warmUp, hardMin, coolDownMin: coolDown };
     c.details.note = parts.join(" · ");
     pushRule(c.ruleIds, "intensity.distribution");
+  }
+
+  // season.runFocus time trial: a 5K run as fast as can be held evenly, between an easy warm-up
+  // and cool-down. Its length is planned from the goal pace.
+  if (focusQuality === "timeTrial") {
+    const c = pickEasy("run");
+    if (c) {
+      const trialMin = Math.ceil(((RF.trialKm / KM_PER_MI) * goalPace) / S_PER_MIN);
+      // Never longer than the week's long run, so the trial doesn't raise the next long-run cap:
+      // the warm-up and cool-down shrink first, to trialMinEasyMin each.
+      const longest = longOf("run")?.durationMin ?? Number.POSITIVE_INFINITY;
+      const easy = Math.max(2 * RF.trialMinEasyMin, Math.min(RF.trialWarmUpMin + RF.trialCoolDownMin, longest - trialMin));
+      const coolDown = Math.max(RF.trialMinEasyMin, Math.min(RF.trialCoolDownMin, Math.floor(easy / 2)));
+      const warmUp = easy - coolDown;
+      c.durationMin = warmUp + trialMin + coolDown;
+      c.intensity = "threshold";
+      c.details.timeTrial = { km: RF.trialKm, warmUpMin: warmUp, coolDownMin: coolDown };
+      c.details.note = `${warmUp} min easy warm-up · ${RF.trialKm}K as fast as you can hold evenly · ${coolDown} min easy cool-down. Log the ${RF.trialKm}K time: it sets your race pace.`;
+      pushRule(c.ruleIds, "season.runFocus");
+    }
   }
 
   // Walk-run intervals, from the final durations.
@@ -434,7 +511,8 @@ export function buildWeek(input: BuildWeekInput): PlannedSessionDraft[] {
   // ---- Race week (season.raceWeek): race day, a shakeout the day before, nothing after ------
   const RW = RULES["season.raceWeek"].params;
   const raceGap = Math.round((Date.parse(`${settings.raceDate}T00:00:00Z`) - Date.parse(`${weekStart}T00:00:00Z`)) / (HOURS_PER_DAY * 3_600_000));
-  const raceDow = phase === "race" && raceGap >= 0 && raceGap < DAYS_PER_WEEK ? raceGap : null;
+  const focusRaceDow = focusRuns ? focus.raceDow : null;
+  const raceDow = phase === "race" && raceGap >= 0 && raceGap < DAYS_PER_WEEK ? raceGap : focusRaceDow;
   if (raceDow !== null) {
     const eve = cardio
       .filter((c) => c.dow === raceDow - 1)
@@ -544,6 +622,24 @@ export function buildWeek(input: BuildWeekInput): PlannedSessionDraft[] {
   const out: PlannedSessionDraft[] = [];
   for (let dow = 0; dow < DAYS_PER_WEEK; dow++) {
     const localDate = addDays(weekStart, dow);
+    if (dow === raceDow && focusRaceDow !== null) {
+      const raceMin = Math.round((RF.raceMi * goalPace) / S_PER_MIN);
+      out.push({
+        localDate,
+        slot: 0,
+        kind: "run",
+        title: `Half marathon ${fmtDuration(raceMin)}`,
+        durationMin: raceMin,
+        intensity: "tempo",
+        details: {
+          race: true,
+          runRace: { distanceMi: RF.raceMi, goalSecPerMi: goalPace },
+          note: `${RF.raceMi} mi at ${paceText(goalPace)}/mi. Start a little slower for the first 2 miles, then settle in.`,
+        },
+        ruleIds: ["season.runFocus", "season.raceWeek"],
+      });
+      continue;
+    }
     if (dow === raceDow) {
       out.push({ localDate, slot: 0, kind: "rest", title: "Race Day", durationMin: 0, intensity: "easy", details: { race: true }, ruleIds: ["season.raceWeek"] });
       continue;
@@ -594,8 +690,15 @@ export function buildWeek(input: BuildWeekInput): PlannedSessionDraft[] {
   return out;
 }
 
+/** Seconds per mile as m:ss. */
+function paceText(s: number): string {
+  return `${Math.floor(s / S_PER_MIN)}:${String(Math.round(s % S_PER_MIN)).padStart(2, "0")}`;
+}
+
 function cardioTitle(c: Cardio): string {
   const dur = fmtDuration(c.durationMin);
+  if (c.details.timeTrial) return `5K time trial ${dur}`;
+  if (c.details.racePace) return `Race-pace run ${dur}`;
   const iv = c.details.intervals as { runMin: number; walkMin: number; reps: number } | undefined;
   if (c.sport === "run" && iv) {
     return `${c.long ? "Long walk-run" : "Walk-run"} ${dur} · ${iv.reps}×(${iv.runMin} run/${iv.walkMin} walk)`;

@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { RULES } from "@/lib/engine/rules/catalog";
-import { buildProgress, rampEnduranceMin, seasonCalendar, weeklyTargets, type WeekHistory } from "@/lib/engine/season";
+import { buildProgress, rampEnduranceMin, runFocusWeek, seasonCalendar, weeklyTargets, type WeekHistory } from "@/lib/engine/season";
 
 const P = RULES["season.phases"].params;
 const REC = RULES["season.recoveryWeek"].params;
@@ -341,5 +341,74 @@ describe("buildProgress", () => {
     expect(buildProgress(cal, first("peak") - 1)).toBe(1);
     expect(buildProgress(cal, first("peak"))).toBe(1);
     expect(buildProgress(cal, first("taper"))).toBe(0);
+  });
+});
+
+describe("runFocusWeek (season.runFocus)", () => {
+  const RF = RULES["season.runFocus"].params;
+  // Invented: a Sunday half marathon; its week starts Monday 2027-02-08.
+  const HM = { runRaceDate: "2027-02-14" };
+  const weekBefore = (n: number) => {
+    const d = new Date(Date.UTC(2027, 1, 8 - 7 * n));
+    return d.toISOString().slice(0, 10);
+  };
+
+  it("is null with no half marathon, or outside the block", () => {
+    expect(runFocusWeek({ runRaceDate: null }, weekBefore(3))).toBeNull();
+    expect(runFocusWeek(HM, weekBefore(RF.weeksBefore + 1))).toBeNull();
+    expect(runFocusWeek(HM, weekBefore(-2))).toBeNull();
+  });
+
+  it("schedules tempo, the time trial, then race pace, with nothing in race week", () => {
+    expect(runFocusWeek(HM, weekBefore(RF.qualityFromWeeksBefore + 1))!.quality).toBeNull();
+    expect(runFocusWeek(HM, weekBefore(RF.qualityFromWeeksBefore))!.quality).toBe("tempo");
+    expect(runFocusWeek(HM, weekBefore(RF.timeTrialWeeksBefore))!.quality).toBe("timeTrial");
+    expect(runFocusWeek(HM, weekBefore(RF.racePaceFromWeeksBefore))!.quality).toBe("racePace");
+    expect(runFocusWeek(HM, weekBefore(1))!.quality).toBe("racePace");
+    expect(runFocusWeek(HM, weekBefore(0))!.quality).toBeNull();
+  });
+
+  it("marks race day, the lighter Lower weeks and the week after", () => {
+    expect(runFocusWeek(HM, weekBefore(0))!.raceDow).toBe(6);
+    expect(runFocusWeek(HM, weekBefore(1))!.raceDow).toBeNull();
+    expect(runFocusWeek(HM, weekBefore(RF.lighterLowerWeeksBefore))!.lighterLower).toBe(true);
+    expect(runFocusWeek(HM, weekBefore(RF.lighterLowerWeeksBefore + 1))!.lighterLower).toBe(false);
+    expect(runFocusWeek(HM, weekBefore(-1))!.postRace).toBe(true);
+  });
+});
+
+describe("weeklyTargets with a run focus", () => {
+  const RF = RULES["season.runFocus"].params;
+  const cal = seasonCalendar({ seasonStart: START, raceDate: RACE });
+  // Invented history: 300 endurance min and 100 run min every week.
+  const history = (weeks: number): WeekHistory => ({
+    actualEnduranceMin: Array(weeks).fill(300),
+    actualRunMin: Array(weeks).fill(100),
+    strainRatio: Array(weeks).fill(null),
+  });
+  const focus = { weeksBefore: 6, quality: "tempo" as const, raceDow: null, postRace: false, lighterLower: false };
+  const normalIdx = cal.weeks.findIndex((w, i) => i >= 9 && !w.recovery);
+  const recoveryIdx = cal.weeks.findIndex((w, i) => i >= 9 && w.recovery);
+
+  it("lets weekly run minutes rise by the focus cap and takes the focus run share", () => {
+    const plain = weeklyTargets(cal, normalIdx, history(normalIdx));
+    const t = weeklyTargets(cal, normalIdx, history(normalIdx), { runFocus: focus });
+    expect(t.runMin).toBeGreaterThan(plain.runMin);
+    expect(t.runMin).toBeLessThanOrEqual(Math.floor(100 * (1 + RF.maxWeeklyIncreasePct / 100)));
+    expect(t.runMin).toBeLessThanOrEqual(Math.floor(t.enduranceMin * RF.runShare) + 1);
+  });
+
+  it("a recovery week in the focus never runs more than last week", () => {
+    const t = weeklyTargets(cal, recoveryIdx, history(recoveryIdx), { runFocus: focus });
+    expect(t.runMin).toBeLessThanOrEqual(100);
+  });
+
+  it("race week runs at the race-week factor and the week after is a recovery week", () => {
+    const base = weeklyTargets(cal, normalIdx, history(normalIdx), { runFocus: focus });
+    const race = weeklyTargets(cal, normalIdx, history(normalIdx), { runFocus: { ...focus, weeksBefore: 0, quality: null, raceDow: 6 } });
+    expect(race.runMin).toBeLessThan(base.runMin);
+    const after = weeklyTargets(cal, normalIdx, history(normalIdx), { runFocus: { ...focus, weeksBefore: -1, quality: null, postRace: true } });
+    const plain = weeklyTargets(cal, normalIdx, history(normalIdx));
+    expect(after.enduranceMin).toBeLessThan(plain.enduranceMin);
   });
 });

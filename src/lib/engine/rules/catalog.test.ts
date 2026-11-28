@@ -14,6 +14,7 @@ const REQUIRED: Record<string, string[]> = {
   "season.phases": ["taperWeeks", "peakWeeks", "buildWeeks"],
   "season.gainPhase": ["maxWeeks"],
   "season.recoveryWeek": ["every", "volumeFactor"],
+  "season.runFocus": ["weeksBefore", "runShare", "maxWeeklyIncreasePct", "longRunMaxShare", "longRunGrowthPct", "timeTrialWeeksBefore"],
   "volume.endurance": ["startHours", "peakHours", "maxWeeklyIncreasePct"],
   "volume.run": ["startMinPerWeek", "maxWeeklyIncreasePct", "absoluteCapWeeklyIncreasePct", "longRunMaxIncreasePct"],
   "volume.split": ["swim", "bike", "run"],

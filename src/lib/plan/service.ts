@@ -16,7 +16,7 @@ import { adapt, applyPainHold, NOT_ENOUGH_DATA, type AdaptedSession } from "@/li
 import { readiness, type Readiness } from "@/lib/engine/readiness";
 import { RULES } from "@/lib/engine/rules/catalog";
 import { dayType, strainTarget, type DayType, type StrainTarget } from "@/lib/engine/strain-target";
-import { buildProgress, seasonCalendar, weeklyTargets, type SeasonCalendar, type WeeklyTargets } from "@/lib/engine/season";
+import { buildProgress, runFocusWeek, seasonCalendar, weeklyTargets, type SeasonCalendar, type WeeklyTargets } from "@/lib/engine/season";
 import { PLYO, prescribe, suggestLoad, TEMPLATES, type History, type Prescription, type TemplateItem } from "@/lib/engine/strength";
 import { buildWeek, type PlannedSessionDraft, type StrengthTemplate } from "@/lib/engine/week";
 import { addDays, localDate, noonOf, weekStart as weekStartOf, zonedLocalToUtc } from "@/lib/log/dates";
@@ -141,7 +141,8 @@ export function remainingTargets(targets: WeeklyTargets, kept: Pick<Row, "kind" 
 /** A week's whole targets from its history, before any kept rows are subtracted. */
 async function fullTargets(db: Db, cal: SeasonCalendar, index: number, settings: PlanSettings, today: string, tz: string): Promise<WeeklyTargets> {
   const history = await loadWeekHistory(db, cal, index, today, tz);
-  return weeklyTargets(cal, index, history, { jointStatus: settings.jointStatus });
+  const runFocus = runFocusWeek(settings, cal.weeks[index].weekStart);
+  return weeklyTargets(cal, index, history, { jointStatus: settings.jointStatus, runFocus });
 }
 
 /** True when kept + new rows stay within every sport's target and the endurance total. */
@@ -173,11 +174,15 @@ async function generateWeek(
   const targets = kept.length ? remainingTargets(full, kept) : full;
   // Ruling 6: the lookback ends the day before the week, or today for a future week.
   const lookbackEnd = addDays(ws, -1) < today ? addDays(ws, -1) : today;
+  const runFocus = runFocusWeek(settings, ws);
+  // season.runFocus: race week is never a recovery week; the week after the race is one.
+  const recovery = runFocus?.weeksBefore === 0 ? false : week.recovery || (runFocus?.postRace ?? false);
   const drafts = buildWeek({
     weekStart: ws,
     weekIndex: week.index,
     phase: week.phase,
-    recovery: week.recovery,
+    recovery,
+    runFocus,
     targets,
     settings,
     longestRunMinLastLookback: await longestRunMin(db, lookbackEnd, tz),
@@ -189,13 +194,15 @@ async function generateWeek(
   const hist = allItems.length ? await strengthHistory(db, allItems) : new Map<string, History>();
   const increments = allItems.length ? await exerciseIncrements(db) : new Map<string, number>();
   const taper = week.phase === "taper" || week.phase === "race";
-  const meta: WeekMeta = { index: week.index, phase: week.phase, recovery: week.recovery, gainPhase: week.gainPhase };
+  const meta: WeekMeta = { index: week.index, phase: week.phase, recovery, gainPhase: week.gainPhase };
   return drafts.map((d) => {
     const items = itemsFor(d);
     const details: Record<string, unknown> = { ...d.details, week: meta };
     if (items) {
+      // season.runFocus: the Lower day uses recovery-week sets in the last weeks before the race.
+      const lighter = runFocus?.lighterLower === true && d.details.template === "lower";
       details.prescription = prescribe(items, hist, {
-        recoveryWeek: week.recovery,
+        recoveryWeek: recovery || lighter,
         taper,
         jointStatus: settings.jointStatus,
       }, increments);
