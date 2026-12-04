@@ -188,7 +188,8 @@ async function generateWeek(
     settings,
     longestRunMinLastLookback: await longestRunMin(db, lookbackEnd, tz),
     longestSwimMinLastLookback: await longestSwimMin(db, lookbackEnd, tz),
-    longestNonstopSwimMin: await longestNonstopSwimMin(db, lookbackEnd),
+    // A nonstop swim measures what the owner can do now, so it counts through today.
+    longestNonstopSwimMin: await longestNonstopSwimMin(db, today),
     buildProgress: buildProgress(cal, week.index),
   });
 
