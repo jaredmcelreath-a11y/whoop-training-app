@@ -141,6 +141,13 @@
       "when": 1795906863936,
       "tag": "0019_crazy_nitro",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1796344388417,
+      "tag": "0020_salty_toad",
+      "breakpoints": true
     }
   ]
 }

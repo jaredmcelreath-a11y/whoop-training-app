@@ -42,6 +42,8 @@ export type BuildWeekInput = {
   buildProgress?: number;
   /** Strength templates to place, in chronological order. Defaults to Upper A, Lower, Upper B. */
   strengthDays?: StrengthTemplate[];
+  /** Longest swim logged as nonstop recently (week.swimSets), in minutes; null/undefined for none. */
+  longestNonstopSwimMin?: number | null;
   /** season.runFocus: this week of a half-marathon block, or null/undefined outside one. */
   runFocus?: RunFocusWeek | null;
 };
@@ -550,6 +552,7 @@ export function buildWeek(input: BuildWeekInput): PlannedSessionDraft[] {
       poolLengthM: settings.poolLengthM,
       poolUnit: settings.poolUnit,
       secPer100Yd: pace,
+      nonstopBaselineMin: input.longestNonstopSwimMin ?? null,
     });
     if (!sets) continue;
     c.details.swimSets = sets;

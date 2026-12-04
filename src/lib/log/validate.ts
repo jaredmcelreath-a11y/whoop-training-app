@@ -46,6 +46,7 @@ export const CardioInput = z
     inclinePct: optNum(-10, 40),
     poolLength: z.number().positive().nullable(),
     indoor: z.boolean(),
+    nonstop: z.boolean().optional(),
     notes: z.string().max(500),
   })
   .superRefine((v, ctx) => {

@@ -22,6 +22,7 @@ import {
   formatClock,
   parseClock,
   settingsFromForm,
+  swimSetLines,
   structureLine,
   weeksToRace,
 } from "./view";
@@ -448,5 +449,20 @@ describe("settingsFromForm half marathon", () => {
     expect(late.ok).toBe(false);
     const pace = settingsFromForm(form({ ...VALID, runRaceDate: "2027-02-14", runRaceGoal: "fast" }), CURRENT);
     expect(pace.ok).toBe(false);
+  });
+});
+
+describe("swimSetLines nonstop opener", () => {
+  it("shows the nonstop swim, then the reps for the rest of the main set", () => {
+    const lines = swimSetLines({
+      warmUpMin: 5,
+      drill: null,
+      rep: { downBacks: 5, distance: 250, unit: "yd", restSeconds: 25, repMin: 6 },
+      mainMin: 52,
+      nonstop: false,
+      nonstopMin: 27,
+      coolDownMin: 3,
+    });
+    expect(lines[1]).toBe("Main set: 27 min nonstop, then 5 down-and-backs (about 250 yd), rest 25 s. Repeat for the other 25 min");
   });
 });

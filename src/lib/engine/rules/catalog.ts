@@ -442,6 +442,9 @@ type SwimSetsParams = {
   restStepSeconds: number;
   minRestSeconds: number;
   drills: { name: string; cue: string }[];
+  nonstopLookbackDays: number;
+  nonstopGrowthPct: number;
+  easyRepOfNonstop: number;
 };
 type SplitParams = { swim: number; bike: number; run: number; earlyRunShare: number; earlyWeeks: number };
 type LoadCheckParams = { overPct: number; weeks: number; trailingWeeks: number };
@@ -1808,7 +1811,7 @@ export const RULES = deepFreeze({
     id: "week.swimSets",
     area: "week",
     statement:
-      "Each swim opens with 5 min easy and ends with 3 min easy. Easy swims add a 5 min technique drill. The main set repeats down-and-backs with a rest between to fill the time: reps start near 100 yd with 30 s rest. Every 2 weeks the rep target grows 20% and rest drops 5 s, to no less than 15 s; recovery weeks hold. A rep is the most whole down-and-backs that fit the target, so early steps often hold. When one rep would fill the main set, it becomes one nonstop swim.",
+      "Each swim opens with 5 min easy and ends with 3 min easy. Easy swims add a 5 min technique drill. The main set repeats down-and-backs with a rest between to fill the time: reps start near 100 yd with 30 s rest. Every 2 weeks the rep target grows 20% and rest drops 5 s, to no less than 15 s; recovery weeks hold. A rep is the most whole down-and-backs that fit the target, so early steps often hold. After a swim logged as nonstop in the past 30 days, reps are at least 25% of it, and the long swim opens with a nonstop swim up to 10% longer. When one rep would fill the main set, it becomes one nonstop swim.",
     why: "Short rests keep pace and technique steadier than one long swim, and growing reps build toward a nonstop race swim.",
     params: {
       warmUpMin: 5,
@@ -1826,11 +1829,14 @@ export const RULES = deepFreeze({
         { name: "side kick", cue: "Kick on your side with the bottom arm reaching forward, and roll to breathe." },
         { name: "fingertip drag", cue: "Drag your fingertips along the water as each arm comes forward." },
       ],
+      nonstopLookbackDays: 30,
+      nonstopGrowthPct: 10,
+      easyRepOfNonstop: 0.25,
     },
     evidence: "practice",
     citations: [ctx(OLIVEIRA_2012), ctx(SEIFERT_2005), ctx(AMBROSINI_2024)],
     caveat:
-      "No study tests set design for adult beginners. Oliveira 2012 found 13 trained swimmers held about a 3% faster pace in 12 × 150 s sets with 30 s rest than in a continuous swim at the same blood lactate. Seifert 2005 found breathing disrupts non-experts' arm stroke more than elite swimmers'. Ambrosini 2024 (15 triathletes, 8 weeks) found kick training lengthened the stroke. The rep sizes, rounding down, rests, 20% step every 2 weeks (about 10% a week, like volume.run), the drills and the pace used to switch to a nonstop swim are coaching practice.",
+      "No study tests set design for adult beginners. Oliveira 2012 found 13 trained swimmers held about a 3% faster pace in 12 × 150 s sets with 30 s rest than in a continuous swim at the same blood lactate. Seifert 2005 found breathing disrupts non-experts' arm stroke more than elite swimmers'. Ambrosini 2024 (15 triathletes, 8 weeks) found kick training lengthened the stroke. The rep sizes, rounding down, the nonstop-swim growth and rep share, rests, 20% step every 2 weeks (about 10% a week, like volume.run), the drills and the pace used to switch to a nonstop swim are coaching practice.",
   }),
   // ----- nutrition (Plan 4) -------------------------------------------------
   "nutrition.protein": rule<ProteinParams>({

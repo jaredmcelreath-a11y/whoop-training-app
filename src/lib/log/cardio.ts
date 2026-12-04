@@ -41,6 +41,7 @@ export async function addCardio(db: Db, input: CardioInput, tz: string): Promise
           : toMeters(input.poolLength, input.unit)
         : null,
       indoor: input.indoor,
+      nonstop: isSwim && input.nonstop === true,
       notes: input.notes.trim() || null,
     })
     .returning({ id: cardioEntries.id });
@@ -108,6 +109,7 @@ export function cardioFormToInput(formData: FormData, tz: string) {
     inclinePct: has("run") && indoor ? parseNumber(formData.get("inclinePct")) : null,
     poolLength: has("swim") ? parseNumber(formData.get("poolLength")) : null,
     indoor,
+    nonstop: has("swim") && formData.get("nonstop") === "on",
     notes: String(formData.get("notes") ?? ""),
   });
 }

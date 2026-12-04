@@ -1,0 +1,1 @@
+ALTER TABLE "cardio_entries" ADD COLUMN "nonstop" boolean DEFAULT false NOT NULL;

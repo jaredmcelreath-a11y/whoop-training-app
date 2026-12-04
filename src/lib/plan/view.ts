@@ -92,10 +92,14 @@ export function swimSetLines(s: SwimSets): string[] {
   const out = [`Warm-up: ${s.warmUpMin} min easy, rest when you need to`];
   if (s.drill) out.push(`Drill: ${s.drill.min} min ${s.drill.name}, one down-and-back at a time. ${s.drill.cue}`);
   const n = s.rep.downBacks;
+  const reps = `${n} down-and-back${n === 1 ? "" : "s"} (about ${s.rep.distance} ${s.rep.unit}), rest ${s.rep.restSeconds} s`;
+  const first = s.nonstopMin ?? null;
   out.push(
     s.nonstop
       ? `Main set: ${s.mainMin} min nonstop`
-      : `Main set: ${n} down-and-back${n === 1 ? "" : "s"} (about ${s.rep.distance} ${s.rep.unit}), rest ${s.rep.restSeconds} s. Repeat for ${s.mainMin} min`,
+      : first !== null
+        ? `Main set: ${first} min nonstop, then ${reps}. Repeat for the other ${s.mainMin - first} min`
+        : `Main set: ${reps}. Repeat for ${s.mainMin} min`,
   );
   out.push(`Cool-down: ${s.coolDownMin} min easy`);
   return out;

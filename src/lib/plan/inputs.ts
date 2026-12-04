@@ -387,6 +387,19 @@ export async function longestSwimMin(db: Db, endDate: string, tz: string): Promi
   return longestMin(db, "swim", RULES["volume.swim"].params.lookbackDays, endDate, tz);
 }
 
+/**
+ * The longest swim logged as nonstop (week.swimSets) in the nonstopLookbackDays days through
+ * `endDate`, in minutes; null when there is none.
+ */
+export async function longestNonstopSwimMin(db: Db, endDate: string): Promise<number | null> {
+  const from = addDays(endDate, -(RULES["week.swimSets"].params.nonstopLookbackDays - 1));
+  const rows = await db
+    .select({ durationS: cardioEntries.durationS })
+    .from(cardioEntries)
+    .where(and(eq(cardioEntries.kind, "swim"), eq(cardioEntries.nonstop, true), gte(cardioEntries.localDate, from), lte(cardioEntries.localDate, endDate)));
+  return rows.length ? Math.max(...rows.map((r) => r.durationS / SEC_PER_MIN)) : null;
+}
+
 async function longestMin(db: Db, kind: "run" | "swim", lookbackDays: number, endDate: string, tz: string): Promise<number | null> {
   const from = addDays(endDate, -(lookbackDays - 1));
   const runs = await db

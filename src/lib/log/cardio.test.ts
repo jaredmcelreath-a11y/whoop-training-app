@@ -204,6 +204,20 @@ describe("cardioFormToInput", () => {
     expect(r.data.avgWatts).toBeNull();
   });
 
+  it("reads the swim's nonstop checkbox and stores it; other kinds are never nonstop", async () => {
+    const swim = cardioFormToInput(
+      fd({ kind: "swim", startedAt: "2026-12-03T06:00", durationMin: "25", distance: "1100", unit: "yd", nonstop: "on" }),
+      TZ,
+    );
+    expect(swim.success && swim.data.nonstop).toBe(true);
+    if (!swim.success) return;
+    const { id } = await addCardio(db, swim.data, TZ);
+    const [row] = await db.select().from(cardioEntries).where(eq(cardioEntries.id, id));
+    expect(row.nonstop).toBe(true);
+    const run = cardioFormToInput(fd({ kind: "run", startedAt: "2026-12-03T06:00", durationMin: "25", distance: "2", unit: "mi", nonstop: "on" }), TZ);
+    expect(run.success && run.data.nonstop).toBe(false);
+  });
+
   it("reads the run's indoor checkbox and ignores fields that don't apply", () => {
     const r = cardioFormToInput(
       fd({

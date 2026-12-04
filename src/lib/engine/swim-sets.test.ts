@@ -97,3 +97,36 @@ describe("fitSwimSets", () => {
     expect(fitSwimSets(s, 5)).toBeNull();
   });
 });
+
+describe("planSwimSets from a recent nonstop swim", () => {
+  // Invented: a 25 min nonstop swim at 2:16 per 100 yd in a 25 yd pool.
+  const nonstop = (over: Partial<SwimSetsInput> = {}) => planSwimSets(base({ secPer100Yd: 136, nonstopBaselineMin: 25, ...over }))!;
+
+  it("sizes easy reps at about a quarter of the nonstop swim", () => {
+    // 25 min x 25% = 6.25 min, about 276 yd at 2:16: 5 whole down-and-backs.
+    expect(nonstop().rep.downBacks).toBe(5);
+    expect(nonstop().rep.distance).toBe(250);
+  });
+
+  it("never sizes reps below the schedule", () => {
+    const tiny = planSwimSets(base({ secPer100Yd: 136, nonstopBaselineMin: 2, weekIndex: 8 }))!.rep.downBacks;
+    expect(tiny).toBe(planSwimSets(base({ secPer100Yd: 136, weekIndex: 8 }))!.rep.downBacks);
+  });
+
+  it("makes a long swim's main set nonstop when the grown nonstop swim fills it", () => {
+    const s = nonstop({ long: true, durationMin: 30 });
+    expect(s.nonstop).toBe(true);
+    expect(s.mainMin).toBe(30 - P.warmUpMin - P.coolDownMin);
+  });
+
+  it("opens a longer long swim with a nonstop swim up to 10% longer, then reps", () => {
+    const s = nonstop({ long: true, durationMin: 60 });
+    expect(s.nonstop).toBe(false);
+    expect(s.nonstopMin).toBe(Math.floor(25 * (1 + P.nonstopGrowthPct / 100)));
+    expect(fitSwimSets(s, 30)!.nonstop).toBe(true);
+  });
+
+  it("falls back to the schedule with no nonstop swim", () => {
+    expect(planSwimSets(base({ secPer100Yd: 136 }))!.rep.downBacks).toBe(2);
+  });
+});

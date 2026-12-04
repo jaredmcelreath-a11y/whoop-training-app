@@ -191,6 +191,8 @@ export const cardioEntries = pgTable("cardio_entries", {
   inclinePct: doublePrecision("incline_pct"),
   poolLengthM: doublePrecision("pool_length_m"),
   indoor: boolean("indoor").notNull().default(false),
+  /** A swim done without breaks (week.swimSets sizes swim sets from these). */
+  nonstop: boolean("nonstop").notNull().default(false),
   notes: text("notes"),
   whoopWorkoutId: text("whoop_workout_id"),
 });

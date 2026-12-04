@@ -136,6 +136,13 @@ export function CardioForm({
           </label>
         </div>
 
+        {kind === "swim" ? (
+          <label className={styles.check}>
+            <input type="checkbox" name="nonstop" />
+            Swam it nonstop (no breaks)
+          </label>
+        ) : null}
+
         {kind === "run" || kind === "bike" ? (
           <label className={styles.check}>
             <input type="checkbox" name="indoor" checked={indoor} onChange={(e) => setIndoor(e.target.checked)} />

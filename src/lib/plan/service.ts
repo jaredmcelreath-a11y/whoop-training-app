@@ -27,6 +27,7 @@ import {
   loadWeekHistory,
   localDateAtOffset,
   longestRunMin,
+  longestNonstopSwimMin,
   longestSwimMin,
   overlapsLogged,
   whoopSports,
@@ -187,6 +188,7 @@ async function generateWeek(
     settings,
     longestRunMinLastLookback: await longestRunMin(db, lookbackEnd, tz),
     longestSwimMinLastLookback: await longestSwimMin(db, lookbackEnd, tz),
+    longestNonstopSwimMin: await longestNonstopSwimMin(db, lookbackEnd),
     buildProgress: buildProgress(cal, week.index),
   });
 
