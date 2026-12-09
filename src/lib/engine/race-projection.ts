@@ -6,7 +6,8 @@
  */
 import { RULES } from "@/lib/engine/rules/catalog";
 
-export type Session = { distanceM: number; durationS: number };
+/** `nonstop`: a swim done without breaks, so its time is all swimming (rests aren't in it). */
+export type Session = { distanceM: number; durationS: number; nonstop?: boolean };
 export type ProjectionInputs = {
   swims: Session[];
   rides: Session[];
@@ -71,10 +72,14 @@ export function project(raw: ProjectionInputs): Projection {
     rides: raw.rides.filter((r) => within(r.distanceM / M_PER_MI / (r.durationS / S_PER_H), P.plausibleBikeMph)),
   };
 
-  // Swim: seconds per 100 yd, then the race distance in open water.
-  const swimFromTraining = enough(inputs.swims.length);
+  // Swim: seconds per 100 yd, then the race distance in open water. A swim with breaks counts its
+  // rests as swim time, so once there are nonstop swims only they set the pace.
+  const nonstop = inputs.swims.filter((s) => s.nonstop);
+  const useNonstop = nonstop.length >= P.minNonstopSwims;
+  const paceSwims = useNonstop ? nonstop : inputs.swims;
+  const swimFromTraining = useNonstop || enough(inputs.swims.length);
   const swimPace = swimFromTraining
-    ? fasterHalfMedian(inputs.swims.map((s) => s.durationS / (s.distanceM / M_PER_YD / PER_100)))
+    ? fasterHalfMedian(paceSwims.map((s) => s.durationS / (s.distanceM / M_PER_YD / PER_100)))
     : (inputs.start.swimSecPer100Yd ?? P.defaultSwimSecPer100Yd);
   const swim = { seconds: Math.round(swimPace * (P.swimYd / PER_100) * P.openWaterFactor), estimate: !swimFromTraining };
 

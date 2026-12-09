@@ -85,13 +85,23 @@ export async function projectionInputs(db: Db, weekStart: string, tz: string, th
     durationS: Math.round((w.end.getTime() - w.start.getTime()) / 1000),
     indoor: false,
     inclinePct: null as number | null,
+    nonstop: false,
   }));
   const all = [
-    ...rows.map((r) => ({ kind: r.kind, distanceM: r.distanceM as number, durationS: r.durationS, indoor: r.indoor, inclinePct: r.inclinePct })),
+    ...rows.map((r) => ({
+      kind: r.kind,
+      distanceM: r.distanceM as number,
+      durationS: r.durationS,
+      indoor: r.indoor,
+      inclinePct: r.inclinePct,
+      nonstop: r.nonstop,
+    })),
     ...fromWhoop,
   ];
   const session = (r: (typeof all)[number]) => ({ distanceM: r.distanceM, durationS: r.durationS });
-  const swims = all.filter((r) => r.kind === "swim" && r.distanceM >= P.minSwimYd * M_PER_YD).map(session);
+  const swims = all
+    .filter((r) => r.kind === "swim" && r.distanceM >= P.minSwimYd * M_PER_YD)
+    .map((r) => ({ ...session(r), nonstop: r.nonstop }));
   const rides = all.filter((r) => r.kind === "bike" && !r.indoor && r.durationS >= P.minRideMin * S_PER_MIN).map(session);
   const runs = all
     .filter(

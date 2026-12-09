@@ -465,6 +465,7 @@ type RaceProjectionParams = {
   transitionMin: number;
   lookbackWeeks: number;
   minSessions: number;
+  minNonstopSwims: number;
   minSwimYd: number;
   minRunMi: number;
   minRideMin: number;
@@ -764,7 +765,7 @@ export const RULES = deepFreeze({
     id: "race.projection",
     area: "race",
     statement:
-      "The projected half Ironman finish adds up a swim, bike and run from your last few weeks of training (logged sessions, plus WHOOP runs, rides and swims that have GPS distance), plus transitions. A leg with too few sessions uses your starting pace (or a first-timer default) and is marked as an estimate. Until you have outdoor rides, the bike estimate moves with the cube root of how much your indoor average watts have grown since your first 2 indoor rides of 30 min or more. It is recomputed once a week and can go up or down; a second line shows where this week's workouts so far point, without changing the week's number.",
+      "The projected half Ironman finish adds up a swim, bike and run from your last few weeks of training (logged sessions, plus WHOOP runs, rides and swims that have GPS distance), plus transitions. Once you have at least 1 swim marked nonstop, only nonstop swims set the swim, since rests count as time in a swim with breaks. A leg with too few sessions uses your starting pace (or a first-timer default) and is marked as an estimate. Until you have outdoor rides, the bike estimate moves with the cube root of how much your indoor average watts have grown since your first 2 indoor rides of 30 min or more. It is recomputed once a week and can go up or down; a second line shows where this week's workouts so far point, without changing the week's number.",
     why: "Your own recent paces are the best guide to race day; the factors turn training paces into race paces.",
     params: {
       swimYd: 2112,
@@ -782,6 +783,7 @@ export const RULES = deepFreeze({
       transitionMin: 12,
       lookbackWeeks: 6,
       minSessions: 2,
+      minNonstopSwims: 1,
       minSwimYd: 400,
       minRunMi: 3,
       minRideMin: 45,

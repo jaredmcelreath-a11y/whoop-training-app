@@ -46,6 +46,15 @@ describe("project", () => {
     expect(two.swim).toEqual({ seconds: Math.round(120 * 21.12 * 1.05), estimate: false });
   });
 
+  it("sets the swim from nonstop swims alone once there is one, ignoring swims with rests", () => {
+    const swim = (sec100: number, nonstop = false) => ({ distanceM: 1000 * YD, durationS: sec100 * 10, nonstop });
+    const p = project({ ...empty, swims: [swim(235), swim(233), swim(136, true)] });
+    expect(p.swim).toEqual({ seconds: Math.round(136 * 21.12 * 1.05), estimate: false });
+    // Without a nonstop swim, all swims count as before: faster half of three is [233, 235].
+    const mixed = project({ ...empty, swims: [swim(235), swim(233), swim(300)] });
+    expect(mixed.swim.seconds).toBe(Math.round(234 * 21.12 * 1.05));
+  });
+
   it("scales runs with Riegel, adjusts easy pace to race pace, then slows for the bike", () => {
     const run = { distanceM: 5 * MI, durationS: 3000 };
     const training = 3000 * (13.1 / 5) ** 1.06 * 0.9;

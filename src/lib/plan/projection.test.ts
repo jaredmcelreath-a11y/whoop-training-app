@@ -30,7 +30,7 @@ beforeEach(async () => {
   await getPlanSettings(db, NOW, TZ);
 });
 
-const log = (kind: "run" | "bike" | "swim", localDate: string, distanceM: number, durationS: number, extra: { indoor?: boolean; inclinePct?: number } = {}) =>
+const log = (kind: "run" | "bike" | "swim", localDate: string, distanceM: number, durationS: number, extra: { indoor?: boolean; inclinePct?: number; nonstop?: boolean } = {}) =>
   db.insert(cardioEntries).values({ kind, startedAt: new Date(`${localDate}T12:00:00Z`), localDate, durationS, distanceM, ...extra });
 
 describe("projectionInputs", () => {
@@ -84,6 +84,13 @@ describe("weekly snapshots", () => {
     const again = await ensureWeekProjection(db, WEEK, TZ);
     expect(again.totalS).toBe(first.totalS);
     expect(await db.select().from(raceProjections)).toHaveLength(1);
+  });
+
+  it("carries the nonstop mark on logged swims", async () => {
+    await log("swim", addDays(WEEK, -3), 1000 * YD, 1360, { nonstop: true });
+    await log("swim", addDays(WEEK, -5), 500 * YD, 1700);
+    const i = await projectionInputs(db, WEEK, TZ);
+    expect(i.swims.map((s) => s.nonstop).sort()).toEqual([false, true]);
   });
 
   it("two qualifying swims make the swim come from training", async () => {
