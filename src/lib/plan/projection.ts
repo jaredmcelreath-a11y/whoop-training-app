@@ -29,14 +29,21 @@ const M_PER_YD = 0.9144;
 const M_PER_MI = 1609.344;
 const S_PER_MIN = 60;
 
-type StartPaces = { startSwimSecPer100Yd: number | null; startRunSecPerMi: number | null; startBikeMph: number | null; goalSec?: number | null };
+type StartPaces = {
+  startSwimSecPer100Yd: number | null;
+  startRunSecPerMi: number | null;
+  startBikeMph: number | null;
+  goalSec?: number | null;
+  raceWetsuit?: boolean;
+};
 
 /** Whether a settings save changed a starting pace, so the current week's projection is redone. */
 export function startPacesChanged(before: StartPaces, after: StartPaces): boolean {
   return (
     before.startSwimSecPer100Yd !== after.startSwimSecPer100Yd ||
     before.startRunSecPerMi !== after.startRunSecPerMi ||
-    before.startBikeMph !== after.startBikeMph
+    before.startBikeMph !== after.startBikeMph ||
+    (before.raceWetsuit ?? false) !== (after.raceWetsuit ?? false)
   );
 }
 
@@ -136,6 +143,7 @@ export async function projectionInputs(db: Db, weekStart: string, tz: string, th
   const [s] = await db.select().from(planSettings).where(eq(planSettings.id, 1));
   return {
     indoorWatts,
+    wetsuit: s?.raceWetsuit ?? false,
     swims,
     rides,
     runs,

@@ -536,6 +536,7 @@ export function settingsFromForm(f: FormData, current: PlanSettings): FormResult
     liftsSince: str(f, "liftsSince") || null,
     runRaceDate: str(f, "runRaceDate") || null,
     runRaceGoalSecPerMi: "value" in hmPace ? hmPace.value : null,
+    raceWetsuit: f.get("raceWetsuit") === "on",
   });
   if (!parsed.success) {
     const msgs = parsed.error.issues.map((i) => {
@@ -561,6 +562,7 @@ export function settingsFromForm(f: FormData, current: PlanSettings): FormResult
       liftsSince: parsed.data.liftsSince ?? null,
       runRaceDate: parsed.data.runRaceDate ?? null,
       runRaceGoalSecPerMi: parsed.data.runRaceGoalSecPerMi ?? null,
+      raceWetsuit: parsed.data.raceWetsuit ?? false,
     },
   };
 }

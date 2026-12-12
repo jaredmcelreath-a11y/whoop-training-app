@@ -36,6 +36,8 @@ export type PlanSettings = {
   runRaceDate: string | null;
   /** Its goal pace in seconds per mile; null means no goal. */
   runRaceGoalSecPerMi: number | null;
+  /** The race swim is in a wetsuit (race.projection wetsuitFactor). */
+  raceWetsuit: boolean;
 };
 
 export const DEFAULT_RACE_DATE = "2027-10-17";
@@ -99,6 +101,7 @@ export const PlanSettingsInput = z
     liftsSince: dateStr.nullable().optional(),
     runRaceDate: dateStr.nullable().optional(),
     runRaceGoalSecPerMi: z.number().int().min(RUN_PACE_S[0]).max(RUN_PACE_S[1]).nullable().optional(),
+    raceWetsuit: z.boolean().optional(),
   })
   .superRefine((v, ctx) => {
     const weeks = daysBetween(v.seasonStart, v.raceDate) / DAYS_PER_WEEK;
@@ -165,6 +168,7 @@ function toSettings(r: typeof planSettings.$inferSelect): PlanSettings {
     liftsSince: r.liftsSince ?? null,
     runRaceDate: r.runRaceDate ?? null,
     runRaceGoalSecPerMi: r.runRaceGoalSecPerMi ?? null,
+    raceWetsuit: r.raceWetsuit,
   };
 }
 
@@ -223,6 +227,7 @@ export async function updatePlanSettings(
       liftsSince: parsed.data.liftsSince ?? null,
       runRaceDate: parsed.data.runRaceDate ?? null,
       runRaceGoalSecPerMi: parsed.data.runRaceGoalSecPerMi ?? null,
+      raceWetsuit: parsed.data.raceWetsuit ?? false,
       updatedAt: new Date(),
     })
     .where(eq(planSettings.id, 1))

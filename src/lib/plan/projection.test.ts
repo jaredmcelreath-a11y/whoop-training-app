@@ -156,6 +156,7 @@ describe("startPacesChanged", () => {
     expect(startPacesChanged(a, { ...a, goalSec: 20700 })).toBe(false);
     expect(startPacesChanged(a, { ...a, startBikeMph: 17 })).toBe(true);
     expect(startPacesChanged(a, { ...a, startSwimSecPer100Yd: null })).toBe(true);
+    expect(startPacesChanged({ ...a, raceWetsuit: false }, { ...a, raceWetsuit: true })).toBe(true);
   });
 });
 

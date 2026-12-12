@@ -40,7 +40,7 @@ const CURRENT: PlanSettings = {
   poolLengthM: 22.86,
   wakeTime: null,
   painSide: null,
-  poolUnit: "yd", startSwimSecPer100Yd: null, startRunSecPerMi: null, startBikeMph: null, goalSec: null, painMonitoring: true, liftsSince: null, runRaceDate: null, runRaceGoalSecPerMi: null,
+  poolUnit: "yd", startSwimSecPer100Yd: null, startRunSecPerMi: null, startBikeMph: null, goalSec: null, painMonitoring: true, liftsSince: null, runRaceDate: null, runRaceGoalSecPerMi: null, raceWetsuit: false,
 };
 
 function form(entries: Record<string, string>): FormData {
@@ -278,6 +278,15 @@ describe("formatClock", () => {
     expect(formatClock(660, "pace")).toBe("11:00");
     expect(formatClock(21600, "goal")).toBe("6:00");
     expect(formatClock(null, "goal")).toBe("");
+  });
+});
+
+describe("settingsFromForm race wetsuit", () => {
+  it("is on only when the box is checked", () => {
+    const on = settingsFromForm(form({ ...VALID, raceWetsuit: "on" }), CURRENT);
+    expect(on.ok && on.settings.raceWetsuit).toBe(true);
+    const off = settingsFromForm(form({ ...VALID }), CURRENT);
+    expect(off.ok && off.settings.raceWetsuit).toBe(false);
   });
 });
 

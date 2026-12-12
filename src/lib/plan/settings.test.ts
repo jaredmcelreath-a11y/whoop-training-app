@@ -46,6 +46,12 @@ describe("getPlanSettings", () => {
 });
 
 describe("pain side and pool unit", () => {
+  it("has no race wetsuit by default and can turn it on", async () => {
+    expect((await getPlanSettings(db, NOW, TZ)).raceWetsuit).toBe(false);
+    expect((await updatePlanSettings(db, { raceWetsuit: true })).raceWetsuit).toBe(true);
+    expect((await getPlanSettings(db, NOW, TZ)).raceWetsuit).toBe(true);
+  });
+
   it("keeps pain monitoring on by default and can turn it off", async () => {
     expect((await getPlanSettings(db, NOW, TZ)).painMonitoring).toBe(true);
     expect((await updatePlanSettings(db, { painMonitoring: false })).painMonitoring).toBe(false);

@@ -55,6 +55,14 @@ describe("project", () => {
     expect(mixed.swim.seconds).toBe(Math.round(234 * 21.12 * 1.05));
   });
 
+  it("makes the swim wetsuitFactor faster with a race wetsuit, and nothing else", () => {
+    const start = { swimSecPer100Yd: 136, runSecPerMi: 660, bikeMph: null };
+    const plain = project({ ...empty, start });
+    const suit = project({ ...empty, start, wetsuit: true });
+    expect(suit.swim.seconds).toBe(Math.round(136 * 21.12 * 1.05 * 0.95));
+    expect([suit.bike, suit.run]).toEqual([plain.bike, plain.run]);
+  });
+
   it("scales runs with Riegel, adjusts easy pace to race pace, then slows for the bike", () => {
     const run = { distanceM: 5 * MI, durationS: 3000 };
     const training = 3000 * (13.1 / 5) ** 1.06 * 0.9;

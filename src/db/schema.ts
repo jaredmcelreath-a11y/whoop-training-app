@@ -356,6 +356,8 @@ export const planSettings = pgTable(
     runRaceDate: day("run_race_date"),
     /** Its goal pace in seconds per mile; null means no goal. */
     runRaceGoalSecPerMi: integer("run_race_goal_sec_per_mi"),
+    /** The race swim is in a wetsuit (race.projection). */
+    raceWetsuit: boolean("race_wetsuit").notNull().default(false),
     updatedAt: ts("updated_at").notNull().defaultNow(),
   },
   (t) => [check("plan_settings_single_row", sql`${t.id} = 1`)],

@@ -142,8 +142,12 @@ export function PlanSettingsForm({ settings }: { settings: PlanSettings }) {
           <span className={styles.label}>Race Goal (h:mm)</span>
           <input name="goal" placeholder="6:00" autoComplete="off" defaultValue={formatClock(settings.goalSec, "goal")} className={styles.input} />
         </label>
+        <label className={styles.checkRow}>
+          <input type="checkbox" name="raceWetsuit" defaultChecked={settings.raceWetsuit} />
+          <span>Wetsuit for the Race Swim</span>
+        </label>
         <span className={styles.disclaimer}>
-          Used until each leg has enough logged workouts. Leave a pace blank to use a first-timer estimate.
+          Starting paces are used until each leg has enough logged workouts. Leave a pace blank to use a first-timer estimate. A wetsuit makes the projected swim 5% faster; leave it off if race water is usually too warm for one.
         </span>
       </fieldset>
 

@@ -14,6 +14,8 @@ export type ProjectionInputs = {
   runs: Session[];
   vo2max: number | null;
   start: { swimSecPer100Yd: number | null; runSecPerMi: number | null; bikeMph: number | null };
+  /** The race swim is in a wetsuit: the swim leg is scaled by wetsuitFactor. */
+  wetsuit?: boolean;
   /**
    * Indoor rides' average watts: `baseline` is the mean of the first minSessions ever (null until
    * there are that many), `recent` the later ones in the look-back window.
@@ -81,7 +83,8 @@ export function project(raw: ProjectionInputs): Projection {
   const swimPace = swimFromTraining
     ? fasterHalfMedian(paceSwims.map((s) => s.durationS / (s.distanceM / M_PER_YD / PER_100)))
     : (inputs.start.swimSecPer100Yd ?? P.defaultSwimSecPer100Yd);
-  const swim = { seconds: Math.round(swimPace * (P.swimYd / PER_100) * P.openWaterFactor), estimate: !swimFromTraining };
+  const wetsuit = inputs.wetsuit ? P.wetsuitFactor : 1;
+  const swim = { seconds: Math.round(swimPace * (P.swimYd / PER_100) * P.openWaterFactor * wetsuit), estimate: !swimFromTraining };
 
   // Bike: training speed lifted to race effort; a fallback speed is already a race speed. With no
   // outdoor rides, indoor watts move the fallback by how much they have grown since the first rides

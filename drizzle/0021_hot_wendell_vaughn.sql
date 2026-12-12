@@ -1,0 +1,1 @@
+ALTER TABLE "plan_settings" ADD COLUMN "race_wetsuit" boolean DEFAULT false NOT NULL;
