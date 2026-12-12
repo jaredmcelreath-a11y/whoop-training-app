@@ -374,6 +374,9 @@ describe("runFocusWeek (season.runFocus)", () => {
     expect(runFocusWeek(HM, weekBefore(RF.lighterLowerWeeksBefore))!.lighterLower).toBe(true);
     expect(runFocusWeek(HM, weekBefore(RF.lighterLowerWeeksBefore + 1))!.lighterLower).toBe(false);
     expect(runFocusWeek(HM, weekBefore(-1))!.postRace).toBe(true);
+    // A Sunday race: the next Monday is 1 day after it.
+    expect(runFocusWeek(HM, weekBefore(-1))!.daysSinceRace).toBe(1);
+    expect(runFocusWeek(HM, weekBefore(0))!.daysSinceRace).toBeNull();
   });
 });
 
@@ -386,7 +389,7 @@ describe("weeklyTargets with a run focus", () => {
     actualRunMin: Array(weeks).fill(100),
     strainRatio: Array(weeks).fill(null),
   });
-  const focus = { weeksBefore: 6, quality: "tempo" as const, raceDow: null, postRace: false, lighterLower: false };
+  const focus = { weeksBefore: 6, quality: "tempo" as const, raceDow: null, postRace: false, daysSinceRace: null, lighterLower: false };
   const normalIdx = cal.weeks.findIndex((w, i) => i >= 9 && !w.recovery);
   const recoveryIdx = cal.weeks.findIndex((w, i) => i >= 9 && w.recovery);
 

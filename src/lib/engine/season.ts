@@ -104,6 +104,8 @@ export type RunFocusWeek = {
   raceDow: number | null;
   /** The week after the race: a recovery week. */
   postRace: boolean;
+  /** In the week after the race, days from the race to this week's Monday (1 for a Sunday race), else null. */
+  daysSinceRace: number | null;
   /** The Lower day uses recovery-week sets. */
   lighterLower: boolean;
 };
@@ -126,6 +128,7 @@ export function runFocusWeek(s: Pick<PlanSettings, "runRaceDate">, weekStart: st
     quality,
     raceDow: w === 0 ? Math.round((race - raceWeek) / MS_PER_DAY) : null,
     postRace: w === -1,
+    daysSinceRace: w === -1 ? Math.round((parseDate(weekStart) - race) / MS_PER_DAY) : null,
     lighterLower: w >= 1 && w <= P.lighterLowerWeeksBefore,
   };
 }

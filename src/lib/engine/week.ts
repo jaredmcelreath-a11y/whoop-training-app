@@ -214,6 +214,15 @@ export function buildWeek(input: BuildWeekInput): PlannedSessionDraft[] {
   const focus = input.runFocus ?? null;
   // The block's own run rules apply through race week; the week after is a plain recovery week.
   const focusRuns = focus !== null && !focus.postRace;
+  // season.runFocus: after the race, a full rest day, then no running for a few days.
+  const sinceRace = focus?.postRace ? focus.daysSinceRace : null;
+  const noRunDows = new Set<number>();
+  if (sinceRace !== null) {
+    for (let d = 0; d < DAYS_PER_WEEK; d++) {
+      if (sinceRace + d <= RF.postRaceRestDays) restDows.add(d);
+      if (sinceRace + d <= RF.postRaceNoRunDays) noRunDows.add(d);
+    }
+  }
   /** A focus week's run minutes before the recovery cut (the long run is sized from these). */
   const fullRunMin = (total: number) => (recovery && focusRuns ? total / focusRecoveryRunFactor() : total);
   const runPaceSecPerMi = settings.startRunSecPerMi ?? RULES["race.projection"].params.defaultRunSecPerMi;
@@ -233,6 +242,7 @@ export function buildWeek(input: BuildWeekInput): PlannedSessionDraft[] {
   const days = Array.from({ length: DAYS_PER_WEEK }, (_, d) => d).filter((d) => !restDows.has(d));
   const progress = input.buildProgress ?? 0;
   const longDow: Record<Sport, number> = { run: longRunDow, bike: longRideDow, swim: longRunDow };
+  if (noRunDows.has(longRunDow)) longDow.run = days.find((d) => !noRunDows.has(d)) ?? longRunDow;
   const minutes: Record<Sport, number> = {
     run: runAllowed ? targets.runMin : 0,
     bike: targets.bikeMin,
@@ -315,6 +325,7 @@ export function buildWeek(input: BuildWeekInput): PlannedSessionDraft[] {
       for (const d of days) {
         if (used.includes(d)) continue;
         if (sport === "run" && walkRun && runDays.some((r) => adjacent(r, d))) continue;
+        if (sport === "run" && noRunDows.has(d)) continue;
         const gap = Math.min(...used.map((u) => circularGap(u, d)));
         const load = cardio.filter((c) => c.dow === d).length;
         // Swims are low impact: they go on the lightest day by minutes, then away from other swims.
@@ -434,8 +445,8 @@ export function buildWeek(input: BuildWeekInput): PlannedSessionDraft[] {
   // down would freeze running.
   for (const sport of ["swim", "bike"] as const) roundSessions(ofSport(sport), WT.roundToMin);
 
-  // season.runFocus race week: no run is a long run (the race is the week's long effort).
-  if (focusRuns && focus.weeksBefore === 0) {
+  // season.runFocus race week and the week after: no run is a long run (the race is the long effort).
+  if ((focusRuns && focus.weeksBefore === 0) || sinceRace !== null) {
     for (const r of ofSport("run")) {
       r.long = false;
       delete r.details.long;

@@ -57,6 +57,7 @@ function input(s: Scenario, over: Partial<BuildWeekInput> = {}, settings: Partia
 }
 
 const byName = (n: string) => SCENARIOS.find((s) => s.name === n)!;
+const addDaysIso = (date: string, n: number) => new Date(Date.parse(`${date}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 const dow = (date: string) => (new Date(`${date}T00:00:00Z`).getUTCDay() + 6) % 7;
 const adjacent = (a: number, b: number) => Math.abs(a - b) === 1 || Math.abs(a - b) === 6;
 const sum = (xs: PlannedSessionDraft[]) => xs.reduce((t, x) => t + x.durationMin, 0);
@@ -722,7 +723,8 @@ describe("run focus (season.runFocus)", () => {
     weeksBefore,
     quality,
     raceDow: weeksBefore === 0 ? 6 : null,
-    postRace: false,
+    postRace: weeksBefore === -1,
+    daysSinceRace: weeksBefore === -1 ? 1 : null,
     lighterLower: false,
   });
   const targets = { enduranceMin: 330, runMin: 130, swimMin: 60, bikeMin: 140 };
@@ -808,6 +810,16 @@ describe("run focus (season.runFocus)", () => {
 
   it("falls back to minutes with no recent run", () => {
     expect(longRun(week(8, null, { longestRunMiRecent: null }))!.details.longRunMi).toBeUndefined();
+  });
+
+  it("the week after the race: rest the day after, no running for 3 days, no long run", () => {
+    const w = week(-1, null, { recovery: true });
+    const mon = monday(-1);
+    expect(w.filter((s) => s.localDate === mon).map((s) => s.kind)).toEqual(["rest"]);
+    const runs = ofKind(w, "run");
+    expect(runs.length).toBeGreaterThan(0);
+    for (const r of runs) expect(r.localDate > addDaysIso(mon, RF.postRaceNoRunDays - 1)).toBe(true);
+    expect(runs.some((r) => r.details.long)).toBe(false);
   });
 
   it("race week: the half marathon on its date, no long run and no Lower day", () => {
