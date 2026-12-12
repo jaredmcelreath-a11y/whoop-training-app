@@ -26,6 +26,7 @@ import {
   loadDayInputs,
   loadWeekHistory,
   localDateAtOffset,
+  longestRunMi,
   longestRunMin,
   longestNonstopSwimMin,
   longestSwimMin,
@@ -154,6 +155,17 @@ function withinTargets(t: WeeklyTargets, rows: Pick<Row, "kind" | "durationMin">
 }
 
 /**
+ * How many weeks after the next upcoming long run (on or after today) the week starting `ws` has
+ * its long run; 0 for that one and for any earlier week.
+ */
+export function longRunWeeksAhead(ws: string, longRunDow: number, today: string): number {
+  const thisWeek = weekStartOf(today);
+  const first = addDays(thisWeek, longRunDow) >= today ? thisWeek : addDays(thisWeek, 7);
+  const days = (Date.parse(`${ws}T00:00:00Z`) - Date.parse(`${first}T00:00:00Z`)) / 86_400_000;
+  return Math.max(0, Math.round(days / 7));
+}
+
+/**
  * One week's rows from the engine under `settings`, or [] when the week is outside the season.
  * History, targets, the single-run cap and strength prescriptions are read at generation time.
  * With `kept` rows (a partial rebuild), the targets are first reduced by their minutes
@@ -190,6 +202,8 @@ async function generateWeek(
     longestSwimMinLastLookback: await longestSwimMin(db, lookbackEnd, tz),
     // A nonstop swim measures what the owner can do now, so it counts through today.
     longestNonstopSwimMin: await longestNonstopSwimMin(db, today),
+    // season.runFocus: the long run's miles build from the longest run through today.
+    ...(runFocus ? { longestRunMiRecent: await longestRunMi(db, today, tz), longRunWeeksAhead: longRunWeeksAhead(ws, settings.longRunDow, today) } : {}),
     buildProgress: buildProgress(cal, week.index),
   });
 

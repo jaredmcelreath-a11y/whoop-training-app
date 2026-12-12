@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { RULES } from "@/lib/engine/rules/catalog";
 import type { Phase, WeeklyTargets } from "@/lib/engine/season";
-import { buildWeek, type BuildWeekInput, type PlannedSessionDraft } from "@/lib/engine/week";
+import { buildWeek, focusLongRunMi, type BuildWeekInput, type PlannedSessionDraft } from "@/lib/engine/week";
 import type { PlanSettings } from "@/lib/plan/settings";
 
 // Invented settings and dates only.
@@ -700,10 +700,23 @@ describe("recovery week (season.recoveryWeek)", () => {
   });
 });
 
+describe("focusLongRunMi", () => {
+  it("steps 1 mi per week from the longest recent run, rounded, up to the 12 mi peak", () => {
+    expect(focusLongRunMi(3.1, 0, 8)).toBe(4);
+    expect(focusLongRunMi(3.1, 6, 2)).toBe(10);
+    expect(focusLongRunMi(4.4, 0, 6)).toBe(5); // a 5 mi run cut short repeats 5
+    expect(focusLongRunMi(14, 0, 3)).toBe(12);
+  });
+  it("lets the last long run before race week take the 2 mi step", () => {
+    expect(focusLongRunMi(3.1, 7, 1)).toBe(12);
+    expect(focusLongRunMi(11, 0, 1)).toBe(12);
+  });
+});
+
 describe("run focus (season.runFocus)", () => {
   const RF = RULES["season.runFocus"].params;
   // Invented: a Sunday half marathon on 2027-02-14 (race week starts 2027-02-08), long run Monday.
-  const HM: Partial<PlanSettings> = { runRaceDate: "2027-02-14", runRaceGoalSecPerMi: 570, longRunDow: 0, restDow: 6, longRideDow: 5 };
+  const HM: Partial<PlanSettings> = { runRaceDate: "2027-02-14", runRaceGoalSecPerMi: 570, startRunSecPerMi: 660, longRunDow: 0, restDow: 6, longRideDow: 5 };
   const monday = (weeksBefore: number) => new Date(Date.UTC(2027, 1, 8 - 7 * weeksBefore)).toISOString().slice(0, 10);
   const focusOf = (weeksBefore: number, quality: "tempo" | "racePace" | "timeTrial" | null = null) => ({
     weeksBefore,
@@ -769,6 +782,32 @@ describe("run focus (season.runFocus)", () => {
     const trial = ofKind(w, "run").find((r) => r.details.timeTrial)!;
     expect(trial.title).toMatch(/5K time trial/);
     expect(trial.durationMin).toBeLessThanOrEqual(longRun(w)!.durationMin);
+  });
+
+  it("sets the long run in miles: 1 mi past the longest recent run, timed at the starting pace", () => {
+    const w = week(8, null, { longestRunMiRecent: 3.1, longRunWeeksAhead: 0 });
+    const lr = longRun(w)!;
+    expect(lr.title).toBe("Long run 4 mi");
+    expect(lr.details.longRunMi).toEqual({ miles: 4, paceSecPerMi: 660 });
+    expect(lr.durationMin).toBe(44);
+    // The single-run cap (50 min longest × 1.15) does not trim it; easy runs stay within 75% of it.
+    const later = longRun(week(4, null, { longestRunMiRecent: 3.1, longRunWeeksAhead: 4 }))!;
+    expect(later.details.longRunMi).toMatchObject({ miles: 8 });
+    expect(later.durationMin).toBe(88);
+  });
+
+  it("gives the other runs at least minRunMin each when the long run takes most of the week", () => {
+    const w = week(2, null, { longestRunMiRecent: 9, longRunWeeksAhead: 0, targets: { ...targets, runMin: 100 } });
+    for (const r of ofKind(w, "run").filter((x) => !x.details.long)) expect(r.durationMin).toBeGreaterThanOrEqual(RF.minRunMin);
+  });
+
+  it("keeps building the mile long run in a recovery week", () => {
+    const w = week(6, null, { recovery: true, longestRunMiRecent: 6, longRunWeeksAhead: 0, targets: { ...targets, runMin: 110 } });
+    expect(longRun(w)!.details.longRunMi).toMatchObject({ miles: 7 });
+  });
+
+  it("falls back to minutes with no recent run", () => {
+    expect(longRun(week(8, null, { longestRunMiRecent: null }))!.details.longRunMi).toBeUndefined();
   });
 
   it("race week: the half marathon on its date, no long run and no Lower day", () => {

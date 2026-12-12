@@ -118,6 +118,12 @@ export function detailNotes(details: Record<string, unknown>): string[] {
   if (typeof details.extraWalkMin === "number" && details.extraWalkMin > 0) {
     out.push(`Plus ${details.extraWalkMin} min easy walking`);
   }
+  const lr = details.longRunMi as { miles: number; paceSecPerMi: number } | undefined;
+  if (lr) {
+    const min = Math.round((lr.miles * lr.paceSecPerMi) / 60);
+    const pace = `${Math.floor(lr.paceSecPerMi / 60)}:${String(Math.round(lr.paceSecPerMi % 60)).padStart(2, "0")}`;
+    out.push(`${lr.miles} mi easy, about ${min} min at ${pace}/mi. Go by distance, not the clock`);
+  }
   const cap = details.longRunCap as LongRunCap | undefined;
   if (cap) {
     const why = cap.lookbackLongestMin === null ? "" : ` (longest run in the last ${cap.lookbackDays} days: ${Math.round(cap.lookbackLongestMin)} min)`;

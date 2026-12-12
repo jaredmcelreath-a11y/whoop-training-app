@@ -120,6 +120,11 @@ describe("session detail lines", () => {
     expect(notes.some((n) => /plyometric/i.test(n))).toBe(true);
     expect(notes.some((n) => n.includes("3 min"))).toBe(true);
   });
+  it("explains a mile-based long run's time", () => {
+    expect(detailNotes({ longRunMi: { miles: 4, paceSecPerMi: 660 } })).toEqual([
+      "4 mi easy, about 44 min at 11:00/mi. Go by distance, not the clock",
+    ]);
+  });
   it("returns nothing for empty details", () => {
     expect(detailNotes({})).toEqual([]);
   });

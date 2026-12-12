@@ -46,7 +46,25 @@ export type BuildWeekInput = {
   longestNonstopSwimMin?: number | null;
   /** season.runFocus: this week of a half-marathon block, or null/undefined outside one. */
   runFocus?: RunFocusWeek | null;
+  /**
+   * season.runFocus mile-based long run: the longest run of the last longRunLookbackDays days
+   * through today, in miles (null = none), and how many weeks after the next upcoming long run this
+   * week's falls (0 for the next one), so later weeks show the build as if each is done.
+   */
+  longestRunMiRecent?: number | null;
+  longRunWeeksAhead?: number;
 };
+
+/**
+ * season.runFocus: the long run's miles. One step past the longest recent run (rounded to a whole
+ * mile) per week ahead, up to the peak; the last long run before race week may take the larger step.
+ */
+export function focusLongRunMi(longestMi: number, weeksAhead: number, weeksBefore: number): number {
+  const RF = RULES["season.runFocus"].params;
+  const prev = Math.round(longestMi) + RF.longRunStepMi * weeksAhead;
+  const step = weeksBefore === 1 ? RF.longRunMaxStepMi : RF.longRunStepMi;
+  return Math.min(RF.longRunPeakMi, prev + step);
+}
 
 type Sport = "swim" | "bike" | "run";
 type Hard = "tempo" | "threshold" | "intervals";
@@ -198,6 +216,12 @@ export function buildWeek(input: BuildWeekInput): PlannedSessionDraft[] {
   const focusRuns = focus !== null && !focus.postRace;
   /** A focus week's run minutes before the recovery cut (the long run is sized from these). */
   const fullRunMin = (total: number) => (recovery && focusRuns ? total / focusRecoveryRunFactor() : total);
+  const runPaceSecPerMi = settings.startRunSecPerMi ?? RULES["race.projection"].params.defaultRunSecPerMi;
+  const recentMi = input.longestRunMiRecent ?? null;
+  const longRunMi =
+    focusRuns && focus.weeksBefore > 0 && recentMi !== null && recentMi > 0
+      ? focusLongRunMi(recentMi, input.longRunWeeksAhead ?? 0, focus.weeksBefore)
+      : null;
 
   const status = settings.jointStatus;
   const runAllowed = status === "restricted" ? JOINT.restricted.run : true;
@@ -239,6 +263,12 @@ export function buildWeek(input: BuildWeekInput): PlannedSessionDraft[] {
       // Race week: no long run; the race is the week's long effort.
       n = Math.min(n, RF.runsPerWeek);
       longMin = Math.round(total / n);
+    } else if (focusRuns && sport === "run" && longRunMi !== null) {
+      // season.runFocus: the long run is set in miles; the other runs share what's left of the
+      // week's minutes, each at least minRunMin.
+      n = RF.runsPerWeek;
+      longMin = Math.round((longRunMi * runPaceSecPerMi) / S_PER_MIN);
+      total = Math.max(total, longMin + (n - 1) * RF.minRunMin);
     } else if (focusRuns && sport === "run") {
       // season.runFocus: 3 runs once there are enough minutes for each to be worthwhile; the long
       // run takes its share of the full week's running, so a recovery week cuts only the others.
@@ -267,7 +297,10 @@ export function buildWeek(input: BuildWeekInput): PlannedSessionDraft[] {
       durationMin: longMin,
       long: true,
       intensity: "z2",
-      details: { long: true },
+      details:
+        sport === "run" && longRunMi !== null
+          ? { long: true, longRunMi: { miles: longRunMi, paceSecPerMi: runPaceSecPerMi } }
+          : { long: true },
       ruleIds: baseRules(sport),
     };
     cardio.push(long);
@@ -323,6 +356,8 @@ export function buildWeek(input: BuildWeekInput): PlannedSessionDraft[] {
     const runs = ofSport("run");
     let trimmed = 0;
     for (const r of runs) {
+      // A mile-based long run follows its own step (season.runFocus).
+      if (r.details.longRunMi) continue;
       if (r.durationMin > runCap) {
         trimmed += r.durationMin - runCap;
         r.durationMin = runCap;
@@ -707,6 +742,8 @@ function cardioTitle(c: Cardio): string {
   const dur = fmtDuration(c.durationMin);
   if (c.details.timeTrial) return `5K time trial ${dur}`;
   if (c.details.racePace) return `Race-pace run ${dur}`;
+  const lr = c.details.longRunMi as { miles: number } | undefined;
+  if (lr) return `Long run ${lr.miles} mi`;
   const iv = c.details.intervals as { runMin: number; walkMin: number; reps: number } | undefined;
   if (c.sport === "run" && iv) {
     return `${c.long ? "Long walk-run" : "Walk-run"} ${dur} · ${iv.reps}×(${iv.runMin} run/${iv.walkMin} walk)`;

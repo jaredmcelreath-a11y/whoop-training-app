@@ -23,7 +23,7 @@ import { NO_PLAN, ensureDefaultExercises, finishSession } from "@/lib/log/streng
 import { dismissWorkout } from "@/lib/log/log-boxes";
 import { getPlanSettings, updatePlanSettings } from "./settings";
 import { seasonCalendar, weeklyTargets } from "@/lib/engine/season";
-import { loadDayInputs, loadWeekHistory, longestRunMin, longestSwimMin } from "./inputs";
+import { loadDayInputs, loadWeekHistory, longestRunMi, longestRunMin, longestSwimMin } from "./inputs";
 import {
   ensureWeek,
   getDayPlan,
@@ -31,6 +31,7 @@ import {
   loggedChanges,
   getWeekPlan,
   holdDayView,
+  longRunWeeksAhead,
   markCompletion,
   markCompletionThrough,
   regenerateFuture,
@@ -745,6 +746,23 @@ describe("Ruling 16 fixes", () => {
     expect(await longestRunMin(db, TODAY, TZ)).toBe(25);
   });
 
+  it("the long-run miles take the longest logged or WHOOP run with a distance", async () => {
+    expect(await longestRunMi(db, TODAY, TZ)).toBeNull();
+    await db.insert(cardioEntries).values({ kind: "run", startedAt: at("2026-10-18", "07:00"), localDate: "2026-10-18", durationS: 1800, distanceM: 3.1 * 1609.344 });
+    await db.insert(cardioEntries).values({ kind: "run", startedAt: at("2026-10-19", "07:00"), localDate: "2026-10-19", durationS: 1200 });
+    expect(await longestRunMi(db, TODAY, TZ)).toBeCloseTo(3.1);
+    await db.insert(workouts).values({
+      id: "w-gps",
+      start: at("2026-10-20", "07:00"),
+      end: at("2026-10-20", "07:50"),
+      timezoneOffset: "-05:00",
+      sportName: "running",
+      scoreState: "SCORED",
+      distanceM: 5 * 1609.344,
+    });
+    expect(await longestRunMi(db, TODAY, TZ)).toBeCloseTo(5);
+  });
+
   it("the long-swim lookback takes logged and WHOOP swims, not runs", async () => {
     expect(await longestSwimMin(db, TODAY, TZ)).toBeNull();
     await db.insert(cardioEntries).values({ kind: "swim", startedAt: at("2026-10-18", "07:00"), localDate: "2026-10-18", durationS: 1620 });
@@ -1452,5 +1470,17 @@ describe("todayPrescription", () => {
     const rx = await todayPrescription(db, day.localDate, noon(day.localDate), TZ);
     expect(rx.length).toBeGreaterThan(0);
     expect(rx.some((p) => p.exercise === "Box Jump")).toBe(false);
+  });
+});
+
+describe("longRunWeeksAhead", () => {
+  it("counts weeks from the next long run on or after today", () => {
+    // Saturday 2026-12-12, long run Monday: the next one is 2026-12-14.
+    expect(longRunWeeksAhead("2026-12-14", 0, "2026-12-12")).toBe(0);
+    expect(longRunWeeksAhead("2027-02-01", 0, "2026-12-12")).toBe(7);
+    // On the Monday itself, that week's long run is still ahead.
+    expect(longRunWeeksAhead("2026-12-14", 0, "2026-12-14")).toBe(0);
+    expect(longRunWeeksAhead("2026-12-21", 0, "2026-12-14")).toBe(1);
+    expect(longRunWeeksAhead("2026-12-07", 0, "2026-12-12")).toBe(0);
   });
 });

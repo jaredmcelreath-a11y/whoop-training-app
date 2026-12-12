@@ -382,6 +382,44 @@ export async function longestRunMin(db: Db, endDate: string, tz: string): Promis
   return longestMin(db, "run", RULES["volume.run"].params.longRunLookbackDays, endDate, tz);
 }
 
+const M_PER_MI = 1609.344;
+
+/**
+ * The longest run with a distance in the season.runFocus longRunLookbackDays days through
+ * `endDate`, in miles (logged runs, plus WHOOP runs with GPS distance not already logged); null when
+ * there is none.
+ */
+export async function longestRunMi(db: Db, endDate: string, tz: string): Promise<number | null> {
+  const from = addDays(endDate, -(RULES["season.runFocus"].params.longRunLookbackDays - 1));
+  const runs = await db
+    .select({ kind: cardioEntries.kind, startedAt: cardioEntries.startedAt, durationS: cardioEntries.durationS, distanceM: cardioEntries.distanceM })
+    .from(cardioEntries)
+    .where(and(eq(cardioEntries.kind, "run"), gte(cardioEntries.localDate, from), lte(cardioEntries.localDate, endDate)));
+  const [lo, hi] = utcBounds(from, endDate);
+  const whoop = (
+    await db
+      .select({ start: workouts.start, end: workouts.end, offset: workouts.timezoneOffset, sport: workouts.sportName, distanceM: workouts.distanceM })
+      .from(workouts)
+      .where(
+        and(
+          gte(workouts.start, lo),
+          lt(workouts.start, hi),
+          inArray(workouts.sportName, whoopSports("run")),
+          notDismissed,
+          sql`not exists (select 1 from ${cardioEntries} where ${cardioEntries.whoopWorkoutId} = ${workouts.id})`,
+        ),
+      )
+  ).filter((w) => {
+    const d = localDateAtOffset(w.start, w.offset, tz);
+    return d >= from && d <= endDate;
+  });
+  const logged = runs.map(cardioSpan);
+  const miles = [...runs.map((r) => r.distanceM), ...whoop.filter((w) => !overlapsLogged(w, logged)).map((w) => w.distanceM)]
+    .filter((m): m is number => m !== null && m > 0)
+    .map((m) => m / M_PER_MI);
+  return miles.length ? Math.max(...miles) : null;
+}
+
 /** The same for swims, over volume.swim.lookbackDays (for the long-swim cap). */
 export async function longestSwimMin(db: Db, endDate: string, tz: string): Promise<number | null> {
   return longestMin(db, "swim", RULES["volume.swim"].params.lookbackDays, endDate, tz);
