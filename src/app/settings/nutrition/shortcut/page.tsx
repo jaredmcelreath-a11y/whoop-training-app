@@ -7,6 +7,7 @@ import { requireSession } from "@/lib/auth/session";
 import { inlineParts, parseGuide } from "@/lib/nutrition/guide-render";
 import { GUIDE_MD } from "@/lib/nutrition/shortcut-guide";
 import styles from "../nutrition.module.css";
+import { PageSkeleton } from "@/components/ui/ui";
 
 export default function ShortcutGuidePage() {
   return (
@@ -14,7 +15,7 @@ export default function ShortcutGuidePage() {
       <Link href="/settings/nutrition" className={styles.back}>
         ← Nutrition
       </Link>
-      <Suspense fallback={<p className={styles.sub}>Loading…</p>}>
+      <Suspense fallback={<PageSkeleton />}>
         <Guide />
       </Suspense>
     </AppPage>

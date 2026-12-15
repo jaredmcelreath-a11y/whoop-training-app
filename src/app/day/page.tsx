@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { Icon } from "@/components/icon";
 import { TabBar } from "@/components/tab-bar";
-import { Cap, Card, StatChip } from "@/components/ui/ui";
+import { Cap, Card, PageSkeleton, StatChip } from "@/components/ui/ui";
 import { AppPage } from "@/components/ui/app-page";
 import { clock12, withClock12 } from "@/lib/ui/clock";
 import { EDGE_FOR_KIND, ICON_FOR_ITEM, displayTitle, nextItemIndex, targetChips } from "./day-style";
@@ -36,7 +36,7 @@ export default function DayPage({ searchParams }: { searchParams: SearchParams }
   return (
     <>
       <AppPage title="Day">
-        <Suspense fallback={<p className={styles.sub}>Loading…</p>}>
+        <Suspense fallback={<PageSkeleton cards={[2, 3, 3, 3]} />}>
           <DayContent searchParams={searchParams} />
         </Suspense>
       </AppPage>

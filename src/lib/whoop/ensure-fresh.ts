@@ -7,13 +7,21 @@ import { WhoopReconnectRequired } from "@/lib/whoop/tokens";
 
 export type FreshResult = "synced" | "fresh" | "disconnected";
 
+/** A sync older than this many minutes is pulled again when the app opens. */
+export const SYNC_MAX_AGE_MIN = 30;
+
+/** Whether a sync last finished at `lastSyncedAt` (null: never) is due again. */
+export function syncDue(lastSyncedAt: Date | null, now: Date = new Date(), maxAgeMin = SYNC_MAX_AGE_MIN): boolean {
+  return lastSyncedAt === null || now.getTime() - lastSyncedAt.getTime() > maxAgeMin * 60_000;
+}
+
 /**
  * Sync-on-open. With no sync_state row (first time after a connect) it backfills
  * 7 days; otherwise it pulls 2 days when the last sync is older than maxAgeMin.
  */
 export async function ensureFresh(
   db: Db,
-  maxAgeMin = 30,
+  maxAgeMin = SYNC_MAX_AGE_MIN,
   now: () => Date = () => new Date(),
 ): Promise<FreshResult> {
   const conn = await loadConnection(db);
@@ -22,7 +30,7 @@ export async function ensureFresh(
   const [row] = await db.select().from(syncState).where(eq(syncState.key, "whoop"));
   let days: number;
   if (!row) days = 7;
-  else if (now().getTime() - row.lastSyncedAt.getTime() > maxAgeMin * 60_000) days = 2;
+  else if (syncDue(row.lastSyncedAt, now(), maxAgeMin)) days = 2;
   else return "fresh";
 
   try {

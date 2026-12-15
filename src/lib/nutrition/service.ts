@@ -354,8 +354,17 @@ export async function getDayNutrition(db: Db, date: string, now: Date, tz: strin
     if (!needs.includes(s)) needs.push(s);
   };
 
-  const ns = await getNutritionSettings(db);
-  const ps = await getPlanSettings(db, now, tz);
+  const weekRange = and(gte(plannedSessions.localDate, ws), lte(plannedSessions.localDate, addDays(ws, DAYS_PER_WEEK - 1)));
+  // Independent reads load together.
+  const [ns, ps, stored, todaySessions, meanLb, scan, body] = await Promise.all([
+    getNutritionSettings(db),
+    getPlanSettings(db, now, tz),
+    db.select().from(plannedSessions).where(weekRange).orderBy(asc(plannedSessions.localDate), asc(plannedSessions.slot)),
+    date === today ? getDayPlan(db, date, now, tz).then((p) => p.sessions) : Promise.resolve(null),
+    latestMeanLb(db, asOf),
+    latestScan(db, asOf),
+    whoopBody(db),
+  ]);
   let seasonWeek: SeasonWeek | null = null;
   try {
     seasonWeek = seasonCalendar(ps).weeks.find((w) => w.weekStart === ws) ?? null;
@@ -364,13 +373,7 @@ export async function getDayNutrition(db: Db, date: string, now: Date, tz: strin
   }
 
   // Sessions.
-  const stored = await db
-    .select()
-    .from(plannedSessions)
-    .where(and(gte(plannedSessions.localDate, ws), lte(plannedSessions.localDate, addDays(ws, DAYS_PER_WEEK - 1))))
-    .orderBy(asc(plannedSessions.localDate), asc(plannedSessions.slot));
-  const daySource =
-    date === today ? (await getDayPlan(db, date, now, tz)).sessions : stored.filter((r) => r.localDate === date);
+  const daySource = todaySessions ?? stored.filter((r) => r.localDate === date);
   const sessions: DaySessionLite[] = daySource
     .filter((s) => s.status !== "skipped" && s.kind !== "rest")
     .map((s) => {
@@ -378,13 +381,7 @@ export async function getDayNutrition(db: Db, date: string, now: Date, tz: strin
       return { title: s.title, kind: s.kind, durationMin: s.durationMin, intensity: s.intensity, ...(window !== undefined ? { window } : {}) };
     });
   // Re-read stored rows when getDayPlan may just have generated the week.
-  const weekRows =
-    date === today
-      ? await db
-          .select()
-          .from(plannedSessions)
-          .where(and(gte(plannedSessions.localDate, ws), lte(plannedSessions.localDate, addDays(ws, DAYS_PER_WEEK - 1))))
-      : stored;
+  const weekRows = date === today ? await db.select().from(plannedSessions).where(weekRange) : stored;
   const enduranceMin = (d: string) =>
     weekRows.filter((r) => r.localDate === d && ENDURANCE.has(r.kind) && r.status !== "skipped").reduce((a, r) => a + r.durationMin, 0);
   const weekEnduranceMin = dateRange(ws, addDays(ws, DAYS_PER_WEEK - 1)).map(enduranceMin);
@@ -393,10 +390,7 @@ export async function getDayNutrition(db: Db, date: string, now: Date, tz: strin
     enduranceMin(d) + weekRows.filter((r) => r.localDate === d && r.kind === "strength" && r.status !== "skipped").reduce((a, r) => a + r.durationMin, 0);
   const weekLoadMin = dateRange(ws, addDays(ws, DAYS_PER_WEEK - 1)).map(loadMin);
 
-  // Body inputs.
-  const meanLb = await latestMeanLb(db, asOf);
-  const scan = await latestScan(db, asOf);
-  const body = await whoopBody(db);
+  // Body inputs (loaded above).
   const weight: DayNutrition["weight"] =
     meanLb !== null
       ? { kg: meanLb * KG_PER_LB, source: "log" }

@@ -9,6 +9,7 @@ import { requireSession } from "@/lib/auth/session";
 import { getLabPanel, markerHistory } from "@/lib/log/records";
 import styles from "../../records.module.css";
 import base from "../../strength/strength.module.css";
+import { PageSkeleton } from "@/components/ui/ui";
 
 export default function LabPanelPage({
   params,
@@ -24,7 +25,7 @@ export default function LabPanelPage({
           </Link>
           <h1 className={base.title}>Lab Panel</h1>
         </header>
-        <Suspense fallback={<p className={base.sub}>Loading…</p>}>
+        <Suspense fallback={<PageSkeleton />}>
           <PanelContent params={params} />
         </Suspense>
       </AppPage>

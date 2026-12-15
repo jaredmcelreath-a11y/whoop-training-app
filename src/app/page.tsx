@@ -9,7 +9,7 @@ import { getDayPlan, getStrainTarget, storedDaySessions, type DaySession } from 
 import type { StrainTarget } from "@/lib/engine/strain-target";
 import { recoveryBand } from "@/lib/ui/recovery";
 import { weightHint } from "@/lib/ui/weight-hint";
-import { ensureFresh } from "@/lib/whoop/ensure-fresh";
+import { syncDue } from "@/lib/whoop/ensure-fresh";
 import { addDays, localDate, weekStart } from "@/lib/log/dates";
 import { Icon } from "@/components/icon";
 import { MiniRing } from "@/components/mini-ring";
@@ -21,6 +21,7 @@ import { Cap, Card, Page, PageGlow, StatChip } from "@/components/ui/ui";
 import styles from "./today.module.css";
 import { TodayFuel } from "./today-fuel";
 import { TodayTraining } from "./today-training";
+import { WhoopSync } from "./whoop-sync";
 import { noonOf, parseTodayDate } from "./today-date";
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
@@ -56,39 +57,26 @@ async function TodayContent({ searchParams }: { searchParams: SearchParams }) {
   const { date, past } = day;
 
   const db = getDb();
-  let syncFailed = false;
-  // A past day is read only: no WHOOP sync and no plan adaptation, just what is stored.
-  if (!past) {
-    try {
-      await ensureFresh(db);
-    } catch (err) {
-      // A WHOOP outage must never break the page; show what is stored.
-      console.error("ensureFresh failed:", err);
-      syncFailed = true;
-    }
-  }
   const now = past ? noonOf(date, tz) : realNow;
-  const t = await getTodaySummary(db, now, tz);
+  // The summary, the day's sessions and the race projection don't depend on each other, so they
+  // load together. Today is adapted; a past day is its stored rows only (getDayPlan would mark,
+  // generate and log). The projection is saved on first view; a past day only reads it.
+  const ws = weekStart(date);
+  const [t, sessions, projection] = await Promise.all([
+    getTodaySummary(db, now, tz),
+    (past ? storedDaySessions(db, date) : getDayPlan(db, date, realNow, tz).then((p) => p.sessions)).catch((err): DaySession[] | null => {
+      console.error("getDayPlan failed:", err);
+      return null;
+    }),
+    (past ? savedWeekProjection(db, ws) : ensureWeekProjection(db, ws, tz)).catch((err): SavedProjection | null => {
+      console.error("race projection failed:", err);
+      return null;
+    }),
+  ]);
   const score = t.recovery?.score ?? null;
   const band = recoveryBand(score);
 
-  // The day's sessions, loaded once: the strain target and the training card both use them.
-  // Today is adapted; a past day is its stored rows only (getDayPlan would mark, generate and log).
-  let sessions: DaySession[] | null = null;
-  try {
-    sessions = past ? await storedDaySessions(db, date) : (await getDayPlan(db, date, realNow, tz)).sessions;
-  } catch (err) {
-    console.error("getDayPlan failed:", err);
-  }
-  // This week's race projection: saved on first view (a past day only reads what was saved).
-  let projection: SavedProjection | null = null;
-  try {
-    const ws = weekStart(date);
-    projection = past ? await savedWeekProjection(db, ws) : await ensureWeekProjection(db, ws, tz);
-  } catch (err) {
-    console.error("race projection failed:", err);
-  }
-
+  // The strain target uses the day's sessions, so it comes after them.
   let target: StrainTarget | null = null;
   try {
     target = sessions ? await getStrainTarget(db, date, sessions, tz) : null;
@@ -153,11 +141,12 @@ async function TodayContent({ searchParams }: { searchParams: SearchParams }) {
       {/* These two read `date` against the real clock, so a past day never adapts or generates. */}
       <TodayTraining db={db} date={date} sessions={sessions} past={past} />
       <TodayFuel db={db} date={date} now={realNow} tz={tz} past={past} />
+      {/* A past day is read only: no WHOOP sync. Today syncs after it is shown (WhoopSync). */}
       {past ? null : (
-        <p className={styles.sync}>
-          {t.lastSyncedAt ? `Last synced ${formatDateTime(t.lastSyncedAt, tz)}` : "Not synced yet"}
-          {syncFailed ? <span className={styles.syncFailed}> · Sync failed</span> : null}
-        </p>
+        <WhoopSync
+          label={t.lastSyncedAt ? `Last synced ${formatDateTime(t.lastSyncedAt, tz)}` : "Not synced yet"}
+          due={t.connection === "connected" && syncDue(t.lastSyncedAt, realNow)}
+        />
       )}
     </>
   );

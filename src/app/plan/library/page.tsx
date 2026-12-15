@@ -14,6 +14,7 @@ import { EVIDENCE_ORDER, type Citation, type Evidence } from "@/lib/engine/rules
 import { AREA_LABEL, EVIDENCE_LABEL, EVIDENCE_TEXT, filterRules, humanizeParams, type ParamItem } from "@/lib/plan/view";
 import { PlanHeader } from "../plan-nav";
 import styles from "../plan.module.css";
+import { PageSkeleton } from "@/components/ui/ui";
 
 const EVIDENCE_CLASS: Record<Evidence, string> = {
   consensus: styles.evConsensus,
@@ -44,7 +45,7 @@ export default function LibraryPage({ searchParams }: { searchParams: SearchPara
     <>
       <AppPage>
         <PlanHeader active="library" title="Library" />
-        <Suspense fallback={<p className={styles.sub}>Loading…</p>}>
+        <Suspense fallback={<PageSkeleton />}>
           <LibraryContent searchParams={searchParams} />
         </Suspense>
       </AppPage>

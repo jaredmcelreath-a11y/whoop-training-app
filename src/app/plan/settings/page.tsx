@@ -10,6 +10,7 @@ import { longDate } from "@/lib/plan/view";
 import { PlanHeader } from "../plan-nav";
 import styles from "../plan.module.css";
 import { PlanSettingsForm } from "./settings-form";
+import { PageSkeleton } from "@/components/ui/ui";
 
 /** Static shell; the settings (session + DB read) stream in. */
 export default function PlanSettingsPage() {
@@ -17,7 +18,7 @@ export default function PlanSettingsPage() {
     <>
       <AppPage>
         <PlanHeader active="settings" title="Plan settings" />
-        <Suspense fallback={<p className={styles.sub}>Loading…</p>}>
+        <Suspense fallback={<PageSkeleton />}>
           <SettingsContent />
         </Suspense>
       </AppPage>

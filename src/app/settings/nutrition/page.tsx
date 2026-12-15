@@ -12,6 +12,7 @@ import { getNutritionSettings } from "@/lib/nutrition/settings";
 import { NutritionSettingsForm } from "./form";
 import { IngestSection } from "./ingest-section";
 import styles from "./nutrition.module.css";
+import { PageSkeleton } from "@/components/ui/ui";
 
 /** Static shell; the settings (session + DB read) stream in. */
 export default function NutritionSettingsPage() {
@@ -22,7 +23,7 @@ export default function NutritionSettingsPage() {
           ← Settings
         </Link>
         <h1 className={styles.title}>Nutrition</h1>
-        <Suspense fallback={<p className={styles.sub}>Loading…</p>}>
+        <Suspense fallback={<PageSkeleton />}>
           <Content />
         </Suspense>
       </AppPage>

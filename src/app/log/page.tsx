@@ -6,7 +6,7 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { Icon, type IconName } from "@/components/icon";
 import { TabBar } from "@/components/tab-bar";
-import { Cap, Card } from "@/components/ui/ui";
+import { Cap, Card, PageSkeleton } from "@/components/ui/ui";
 import { AppPage } from "@/components/ui/app-page";
 import { getLogHub, pickTodayLift } from "@/lib/log/hub";
 import { getDayPlan } from "@/lib/plan/service";
@@ -34,7 +34,7 @@ export default function LogPage() {
   return (
     <>
       <AppPage title="Log">
-        <Suspense fallback={<p className={styles.sub}>Loading…</p>}>
+        <Suspense fallback={<PageSkeleton cards={[3, 1, 2]} />}>
           <LogContent />
         </Suspense>
       </AppPage>
@@ -49,20 +49,21 @@ async function LogContent() {
   const tz = getEnv().OWNER_TZ;
   const now = new Date();
   const today = localDate(now, tz);
-  const week = await getWeekly(db, today);
-  const weight = await getWeightTrend(db, now, tz);
+  // Independent reads load together. Today's adapted sessions are the same list Today shows (a
+  // hold or swap drops the lift).
+  const [week, weight, needDetails, hub, day] = await Promise.all([
+    getWeekly(db, today),
+    getWeightTrend(db, now, tz),
+    unlinkedWhoopCardio(db, now),
+    getLogHub(db, now, tz),
+    getDayPlan(db, today, now, tz).catch((err) => {
+      console.error("getDayPlan failed:", err);
+      return null;
+    }),
+  ]);
   const weighedToday = weight.latest?.date === today ? weight.latest : null;
   const weekOpen = weeklyBoxOpen(week ? { updatedLocalDate: localDate(week.updatedAt, tz) } : null, today);
-  const needDetails = await unlinkedWhoopCardio(db, now);
-  const hub = await getLogHub(db, now, tz);
-  let planned: ReturnType<typeof pickTodayLift> = null;
-  try {
-    // Today's adapted sessions, the same list Today shows (a hold or swap drops the lift).
-    const day = await getDayPlan(db, localDate(now, tz), now, tz);
-    planned = pickTodayLift(day.sessions.map((x) => ({ ...x, status: x.completedRef !== null ? "done" : x.status })));
-  } catch (err) {
-    console.error("getDayPlan failed:", err);
-  }
+  const planned = day ? pickTodayLift(day.sessions.map((x) => ({ ...x, status: x.completedRef !== null ? "done" : x.status }))) : null;
 
   return (
     <>

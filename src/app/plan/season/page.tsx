@@ -11,6 +11,7 @@ import { getPlanSettings } from "@/lib/plan/settings";
 import { longDate, PHASE_BLURB, PHASE_LABEL, phaseBlocks, shortDay, weeksToRace } from "@/lib/plan/view";
 import { PlanHeader } from "../plan-nav";
 import styles from "../plan.module.css";
+import { PageSkeleton } from "@/components/ui/ui";
 
 const DAYS_PER_WEEK = 7;
 
@@ -20,7 +21,7 @@ export default function SeasonPage() {
     <>
       <AppPage>
         <PlanHeader active="season" title="Season" />
-        <Suspense fallback={<p className={styles.sub}>Loading…</p>}>
+        <Suspense fallback={<PageSkeleton cards={[2, 6]} hot />}>
           <SeasonContent />
         </Suspense>
       </AppPage>

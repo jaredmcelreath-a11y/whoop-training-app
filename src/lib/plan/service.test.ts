@@ -110,12 +110,13 @@ async function seedRecovery(id: number, day: string, hrv: number, score = 70, rh
 describe("ensureWeek", () => {
   it("is idempotent: a second call gives exactly the same rows", async () => {
     await setup();
-    await ensureWeek(db, THIS_WEEK, NOW, TZ);
+    expect(await ensureWeek(db, THIS_WEEK, NOW, TZ)).toBe(true);
     const a = await rowsBetween(THIS_WEEK, NEXT_WEEK);
     expect(a.length).toBeGreaterThan(7);
     expect(a.filter((r) => r.kind === "rest").map((r) => r.localDate)).toEqual([THIS_WEEK]);
     expect(a.every((r) => r.weekStart === THIS_WEEK)).toBe(true);
-    await ensureWeek(db, THIS_WEEK, NOW, TZ);
+    // Nothing written the second time, so getDayPlan skips its second completion pass.
+    expect(await ensureWeek(db, THIS_WEEK, NOW, TZ)).toBe(false);
     const b = await rowsBetween(THIS_WEEK, NEXT_WEEK);
     expect(b).toEqual(a);
   });

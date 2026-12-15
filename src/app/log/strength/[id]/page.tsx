@@ -27,6 +27,7 @@ import { deleteWorkout, finishWorkout, removeSetAction } from "../actions";
 import styles from "../strength.module.css";
 import { DeleteWorkoutButton, SetRow } from "./set-row";
 import { ExercisePicker } from "./exercise-picker";
+import { PageSkeleton } from "@/components/ui/ui";
 
 /** Static shell; the session, params and search params are runtime data and stream in. */
 export default function WorkoutPage({ params, searchParams }: PageProps<"/log/strength/[id]">) {
@@ -38,7 +39,7 @@ export default function WorkoutPage({ params, searchParams }: PageProps<"/log/st
             ‹ Strength
           </Link>
         </header>
-        <Suspense fallback={<p className={styles.sub}>Loading…</p>}>
+        <Suspense fallback={<PageSkeleton />}>
           <Workout params={params} searchParams={searchParams} />
         </Suspense>
       </AppPage>

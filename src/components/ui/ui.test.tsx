@@ -1,6 +1,15 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { BigNum, Cap, Card, Meter, Page, PageGlow, StatChip } from "./ui";
+import { BigNum, Cap, Card, Meter, Page, PageGlow, PageSkeleton, StatChip } from "./ui";
+
+describe("PageSkeleton", () => {
+  it("draws one placeholder card per entry, the first highlighted when hot, marked busy", () => {
+    const html = renderToStaticMarkup(<PageSkeleton cards={[2, 4]} hot />);
+    expect(html).toContain('aria-busy="true"');
+    expect(html.match(/data-hot="true"/g)).toHaveLength(1);
+    expect(html).not.toContain("Loading…");
+  });
+});
 
 describe("Meter", () => {
   it("clamps values above the max", () => {

@@ -25,8 +25,9 @@ export async function TodayFuel({
   let n: DayNutrition;
   let waterSource: NutritionSettings["waterSource"];
   try {
-    n = await getDayNutrition(db, date, now, tz);
-    waterSource = (await getNutritionSettings(db)).waterSource;
+    const [day, settings] = await Promise.all([getDayNutrition(db, date, now, tz), getNutritionSettings(db)]);
+    n = day;
+    waterSource = settings.waterSource;
   } catch (err) {
     console.error("getDayNutrition failed:", err);
     return (

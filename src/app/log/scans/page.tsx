@@ -12,6 +12,7 @@ import { deleteScanAction } from "../records-actions";
 import styles from "../records.module.css";
 import base from "../strength/strength.module.css";
 import { DeleteButton, ScanForm } from "./scan-form";
+import { PageSkeleton } from "@/components/ui/ui";
 
 export default function ScansPage() {
   return (
@@ -23,7 +24,7 @@ export default function ScansPage() {
           </Link>
           <h1 className={base.title}>Body Scans</h1>
         </header>
-        <Suspense fallback={<p className={base.sub}>Loading…</p>}>
+        <Suspense fallback={<PageSkeleton />}>
           <ScansContent />
         </Suspense>
       </AppPage>

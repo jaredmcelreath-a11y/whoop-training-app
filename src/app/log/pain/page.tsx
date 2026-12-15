@@ -11,6 +11,7 @@ import { PAIN_AREAS, painTrend } from "@/lib/log/pain";
 import { shortDate } from "@/lib/log/strength-view";
 import base from "../strength/strength.module.css";
 import { PainForm } from "./pain-form";
+import { PageSkeleton } from "@/components/ui/ui";
 
 /** Static shell; the form and the 14-day lists stream in. */
 export default function PainPage() {
@@ -23,7 +24,7 @@ export default function PainPage() {
           </Link>
           <h1 className={base.title}>Pain</h1>
         </header>
-        <Suspense fallback={<p className={base.sub}>Loading…</p>}>
+        <Suspense fallback={<PageSkeleton />}>
           <PainContent />
         </Suspense>
       </AppPage>

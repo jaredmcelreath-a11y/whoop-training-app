@@ -9,6 +9,7 @@ import { ThemePicker } from "@/components/theme-picker";
 import { requireSession } from "@/lib/auth/session";
 import { DisconnectButton } from "./disconnect-button";
 import styles from "./settings.module.css";
+import { PageSkeleton } from "@/components/ui/ui";
 
 export default function SettingsPage() {
   return (
@@ -21,7 +22,7 @@ export default function SettingsPage() {
         <h2 className={styles.cardTitle}>Theme</h2>
         <ThemePicker />
       </section>
-      <Suspense fallback={<p className={styles.sub}>Loading…</p>}>
+      <Suspense fallback={<PageSkeleton />}>
         <WhoopSection />
       </Suspense>
       <Link href="/settings/nutrition" className={styles.primary}>

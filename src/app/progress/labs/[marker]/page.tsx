@@ -11,6 +11,7 @@ import { unitSplit } from "@/lib/progress/labs";
 import { splitAtGaps } from "@/lib/progress/series";
 import { shortDate } from "@/lib/progress/view";
 import styles from "../../progress.module.css";
+import { PageSkeleton } from "@/components/ui/ui";
 
 type Params = Promise<{ marker: string }>;
 
@@ -26,7 +27,7 @@ export default function LabMarkerPage({ params }: { params: Params }) {
             ‹ Progress
           </Link>
         </header>
-        <Suspense fallback={<p className={styles.sub}>Loading…</p>}>
+        <Suspense fallback={<PageSkeleton />}>
           <MarkerContent params={params} />
         </Suspense>
       </AppPage>

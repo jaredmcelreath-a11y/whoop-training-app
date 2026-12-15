@@ -4,7 +4,7 @@ import { Suspense } from "react";
 import { Icon } from "@/components/icon";
 import { TabBar } from "@/components/tab-bar";
 import { AppPage } from "@/components/ui/app-page";
-import { Card, Meter } from "@/components/ui/ui";
+import { Card, Meter, PageSkeleton } from "@/components/ui/ui";
 import { getDb } from "@/db/client";
 import { requireSession } from "@/lib/auth/session";
 import { getEnv } from "@/lib/env";
@@ -23,7 +23,7 @@ export default function FuelPage({ searchParams }: { searchParams: SearchParams 
   return (
     <>
       <AppPage title="All Nutrients">
-        <Suspense fallback={<p className={styles.sub}>Loading…</p>}>
+        <Suspense fallback={<PageSkeleton cards={[6, 6]} />}>
           <FuelContent searchParams={searchParams} />
         </Suspense>
       </AppPage>

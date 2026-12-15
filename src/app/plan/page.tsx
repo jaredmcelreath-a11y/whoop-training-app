@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { ICON_FOR_KIND, Icon } from "@/components/icon";
-import { BigNum, Cap, Card } from "@/components/ui/ui";
+import { BigNum, Cap, Card, PageSkeleton } from "@/components/ui/ui";
 import { AppPage } from "@/components/ui/app-page";
 import type { SessionKind } from "@/db/schema";
 import { getPlanSettings } from "@/lib/plan/settings";
@@ -82,7 +82,7 @@ export default function PlanPage({ searchParams }: { searchParams: SearchParams 
     <>
       <AppPage>
         <PlanHeader active="week" title="Plan" />
-        <Suspense fallback={<p className={styles.sub}>Loading…</p>}>
+        <Suspense fallback={<PageSkeleton cards={[2, 1, 4, 4]} hot />}>
           <WeekContent searchParams={searchParams} />
         </Suspense>
       </AppPage>
@@ -102,19 +102,22 @@ async function WeekContent({ searchParams }: { searchParams: SearchParams }) {
   const db = getDb();
 
   // Today's sessions are adapted (with reasons); every other day shows the stored plan.
+  // getDayPlan marks this week and makes sure it exists, so the week read can skip that.
   const todayPlan = isCurrent ? await getDayPlan(db, today, now, tz) : null;
-  const days = await getWeekPlan(db, ws, now, tz);
-  // Past days show what their logged rules changed (read only).
-  const loggedByDay = new Map(
-    await Promise.all(days.filter((d) => d.date < today).map(async (d) => [d.date, await loggedChanges(db, d.date)] as const)),
-  );
+  const pastDays = Array.from({ length: DAYS_PER_WEEK }, (_, i) => addDays(ws, i)).filter((d) => d < today);
+  // Past days show what their logged rules changed (read only). These reads load together.
+  const [days, logged, settings] = await Promise.all([
+    getWeekPlan(db, ws, now, tz, { prepared: isCurrent }),
+    Promise.all(pastDays.map(async (d) => [d, await loggedChanges(db, d)] as const)),
+    getPlanSettings(db, now, tz),
+  ]);
+  const loggedByDay = new Map(logged);
 
   // An active pain hold or restricted joint status also changes this week's later days, for
   // display only (stored rows are untouched; each day is adapted in full when it comes).
   const hold = todayPlan && (todayPlan.readiness.painHold || todayPlan.readiness.jointRestricted) ? todayPlan.readiness : null;
 
   const meta = days.flatMap((d) => d.sessions).map((s) => (s.details as { week?: WeekMeta }).week).find(Boolean);
-  const settings = await getPlanSettings(db, now, tz);
   const left = weeksToRace(weekStart(today), settings.raceDate);
   const strip = weekStrip(days, today);
   const phaseName = meta ? (PHASE_LABEL[meta.phase as keyof typeof PHASE_LABEL] ?? titleCase(meta.phase)) : null;

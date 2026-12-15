@@ -175,3 +175,38 @@
   font-weight: 800;
   margin: 22px 0 2px;
 }
+
+/* PageSkeleton: grey bars in card outlines while a page streams in. */
+.skelCap,
+.skelLine {
+  display: block;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--text) 9%, transparent);
+}
+
+.skelCap {
+  width: 34%;
+  height: 10px;
+  margin: 2px 0 14px;
+}
+
+.skelLine {
+  height: 14px;
+  margin-top: 10px;
+}
+
+.skelLine[data-short="true"] {
+  width: 62%;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .skeleton {
+    animation: skelPulse 1.4s ease-in-out infinite;
+  }
+}
+
+@keyframes skelPulse {
+  50% {
+    opacity: 0.55;
+  }
+}

@@ -17,6 +17,7 @@ import base from "../strength/strength.module.css";
 import { deleteCardioAction } from "./actions";
 import { CardioForm, DeleteCardioButton } from "./cardio-form";
 import styles from "./cardio.module.css";
+import { PageSkeleton } from "@/components/ui/ui";
 
 /** Static shell; the form's default time and the recent list stream in. */
 export default function CardioPage({ searchParams }: { searchParams: Promise<{ kind?: string | string[]; whoop?: string | string[] }> }) {
@@ -29,7 +30,7 @@ export default function CardioPage({ searchParams }: { searchParams: Promise<{ k
           </Link>
           <h1 className={base.title}>Cardio</h1>
         </header>
-        <Suspense fallback={<p className={base.sub}>Loading…</p>}>
+        <Suspense fallback={<PageSkeleton cards={[5, 4]} />}>
           <CardioContent searchParams={searchParams} />
         </Suspense>
       </AppPage>

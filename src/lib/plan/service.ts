@@ -8,6 +8,7 @@
  * - Each stored session carries its week's phase in details.week ({ index, phase, recovery,
  *   gainPhase }), so a past week's phase is never recomputed from a newer calendar.
  */
+import { cache } from "react";
 import { and, asc, eq, gte, inArray, isNull, like, lt, lte, or, sql, type SQL } from "drizzle-orm";
 import type { Db } from "@/db/client";
 import { notDismissed } from "@/lib/log/dismissed";
@@ -317,7 +318,8 @@ async function replaceFrom(
 /**
  * Generates and stores the week starting `weekStart` if it has no rows yet. A week whose last
  * day is before today is never generated; the current week is generated whole (past days too)
- * only when none of it exists. Idempotent via `on conflict (local_date, slot) do nothing`.
+ * only when none of it exists. Idempotent via `on conflict (local_date, slot) do nothing`. Returns
+ * whether any rows were written or replaced.
  *
  * Rulings 15a and 16a: a week generated before its own Monday (a preview) is PROVISIONAL,
  * because its history used planned minutes for the unfinished week before it. Once today ≥
@@ -326,21 +328,21 @@ async function replaceFrom(
  * 'planned' and has no completed_ref. Past days are never rewritten. The rebuilt rows carry a
  * newer generated_at, so the week is rebuilt at most once.
  */
-export async function ensureWeek(db: Db, weekStart: string, now: Date, tz: string): Promise<void> {
+export async function ensureWeek(db: Db, weekStart: string, now: Date, tz: string): Promise<boolean> {
   const today = localDate(now, tz);
-  if (weekEnd(weekStart) < today) return;
+  if (weekEnd(weekStart) < today) return false;
   const inWeek = and(gte(plannedSessions.localDate, weekStart), lte(plannedSessions.localDate, weekEnd(weekStart)));
   const [existing] = await db.select({ id: plannedSessions.id }).from(plannedSessions).where(inWeek).limit(1);
   if (existing) {
-    if (today < weekStart) return;
+    if (today < weekStart) return false;
     const monday = new Date(zonedLocalToUtc(`${weekStart}T00:00`, tz));
     const provisional = sql`not exists (select 1 from ${plannedSessions} k where k.local_date between ${weekStart} and ${weekEnd(weekStart)} and (k.status <> 'planned' or k.completed_ref is not null or k.generated_at >= ${monday.toISOString()}::timestamptz))`;
-    await replaceFrom(db, today, weekEnd(weekStart), provisional, now, tz);
-    return;
+    const { deleted, created } = await replaceFrom(db, today, weekEnd(weekStart), provisional, now, tz);
+    return deleted + created > 0;
   }
   const settings = await getPlanSettings(db, now, tz);
   const rows = await generateWeek(db, weekStart, settings, seasonCalendar(settings), today, tz, now);
-  await insertRows(db, rows);
+  return (await insertRows(db, rows)) > 0;
 }
 
 /**
@@ -377,19 +379,20 @@ type DayActivities = {
  * dismissed, and don't overlap a logged entry of their own kind.
  */
 async function dayActivities(db: Db, date: string, tz: string): Promise<DayActivities> {
-  const cardio = await db
-    .select({ id: cardioEntries.id, kind: cardioEntries.kind, startedAt: cardioEntries.startedAt, durationS: cardioEntries.durationS })
-    .from(cardioEntries)
-    .where(eq(cardioEntries.localDate, date))
-    .orderBy(asc(cardioEntries.startedAt));
-  const lifts = await db
-    .select({ id: strengthSessions.id, startedAt: strengthSessions.startedAt, endedAt: strengthSessions.endedAt, planRef: strengthSessions.planRef })
-    .from(strengthSessions)
-    .where(and(eq(strengthSessions.localDate, date), sql`${strengthSessions.endedAt} is not null`))
-    .orderBy(asc(strengthSessions.startedAt));
   const dayMs = Date.parse(`${date}T00:00:00Z`);
-  const whoop = (
-    await db
+  // The three reads are independent: they load together.
+  const [cardio, lifts, whoopRows] = await Promise.all([
+    db
+      .select({ id: cardioEntries.id, kind: cardioEntries.kind, startedAt: cardioEntries.startedAt, durationS: cardioEntries.durationS })
+      .from(cardioEntries)
+      .where(eq(cardioEntries.localDate, date))
+      .orderBy(asc(cardioEntries.startedAt)),
+    db
+      .select({ id: strengthSessions.id, startedAt: strengthSessions.startedAt, endedAt: strengthSessions.endedAt, planRef: strengthSessions.planRef })
+      .from(strengthSessions)
+      .where(and(eq(strengthSessions.localDate, date), sql`${strengthSessions.endedAt} is not null`))
+      .orderBy(asc(strengthSessions.startedAt)),
+    db
       .select({ id: workouts.id, start: workouts.start, end: workouts.end, offset: workouts.timezoneOffset, sport: workouts.sportName })
       .from(workouts)
       .where(
@@ -401,8 +404,9 @@ async function dayActivities(db: Db, date: string, tz: string): Promise<DayActiv
           notDismissed,
         ),
       )
-      .orderBy(asc(workouts.start))
-  ).filter((w) => localDateAtOffset(w.start, w.offset, tz) === date);
+      .orderBy(asc(workouts.start)),
+  ]);
+  const whoop = whoopRows.filter((w) => localDateAtOffset(w.start, w.offset, tz) === date);
   const logged: Span[] = [
     ...cardio.map((c) => ({ kind: c.kind, start: c.startedAt, end: new Date(c.startedAt.getTime() + c.durationS * 1000) })),
     ...lifts.map((l) => ({ kind: "strength" as const, start: l.startedAt, end: l.endedAt ?? l.startedAt })),
@@ -632,12 +636,23 @@ export function holdDayView(stored: Row[], r: Pick<Readiness, "painHold" | "join
  * Rows are upserted on the unique key (effect and inputs refreshed), so re-reading adds no
  * duplicates; "not enough data" rows for the day are removed once readiness is known.
  */
-export async function getDayPlan(
-  db: Db,
-  date: string,
-  now: Date,
-  tz: string,
-): Promise<{ sessions: DaySession[]; readiness: Readiness }> {
+export function getDayPlan(db: Db, date: string, now: Date, tz: string): Promise<DayPlan> {
+  // One page often asks twice (the training and fuel cards); within a server render the plan is
+  // built, marked and logged once. Outside a render, React's cache doesn't memoize.
+  const plans = dayPlansThisRequest();
+  const key = `${date}|${localDate(now, tz)}|${tz}`;
+  let plan = plans.get(key);
+  if (!plan) {
+    plan = buildDayPlan(db, date, now, tz);
+    plans.set(key, plan);
+  }
+  return plan;
+}
+
+type DayPlan = { sessions: DaySession[]; readiness: Readiness };
+const dayPlansThisRequest = cache((): Map<string, Promise<DayPlan>> => new Map());
+
+async function buildDayPlan(db: Db, date: string, now: Date, tz: string): Promise<DayPlan> {
   const today = localDate(now, tz);
   const thisWeek = weekStartOf(today);
   // Completions first, so a session done earlier this week blocks a provisional rebuild; then
@@ -645,11 +660,10 @@ export async function getDayPlan(
   // closes last week and is marked too.
   await markCompletionThrough(db, thisWeek, today, tz);
   if (addDays(today, -1) < thisWeek) await markCompletion(db, addDays(today, -1), tz);
-  await ensureWeek(db, weekStartOf(date), now, tz);
-  await markCompletionThrough(db, thisWeek, today, tz);
+  // The second pass only matters when ensureWeek just wrote rows.
+  if (await ensureWeek(db, weekStartOf(date), now, tz)) await markCompletionThrough(db, thisWeek, today, tz);
 
-  const stored = await rowsOfDay(db, date);
-  const settings = await getPlanSettings(db, now, tz);
+  const [stored, settings] = await Promise.all([rowsOfDay(db, date), getPlanSettings(db, now, tz)]);
   const r = readiness(await loadDayInputs(db, date, tz, settings));
   const adapted = adapt(stored.map(toDraft), r).sessions;
   // A session already done (or skipped) keeps today's cuts, so it shows what was asked for, but is
@@ -723,17 +737,21 @@ export async function getDayPlan(
 
 /**
  * The 7 days of the week starting `weekStart`, each with its stored sessions and status. Marks
- * the week's completions through today first.
+ * the week's completions through today first, unless `prepared` says getDayPlan already did that
+ * for this week (it marks the current week and makes sure it exists).
  */
 export async function getWeekPlan(
   db: Db,
   weekStart: string,
   now: Date,
   tz: string,
+  { prepared = false }: { prepared?: boolean } = {},
 ): Promise<{ date: string; sessions: Row[] }[]> {
-  // Completions before ensureWeek, so a session done this week blocks a provisional rebuild.
-  await markCompletionThrough(db, weekStart, localDate(now, tz), tz);
-  await ensureWeek(db, weekStart, now, tz);
+  if (!prepared) {
+    // Completions before ensureWeek, so a session done this week blocks a provisional rebuild.
+    await markCompletionThrough(db, weekStart, localDate(now, tz), tz);
+    await ensureWeek(db, weekStart, now, tz);
+  }
   const rows = await rowsOfWeek(db, weekStart);
   return Array.from({ length: DAYS_PER_WEEK }, (_, i) => {
     const date = addDays(weekStart, i);

@@ -152,7 +152,23 @@ export async function loadDayInputs(db: Db, date: string, tz: string, settings: 
   const baseTo = addDays(windowFrom, -1);
   const baseFrom = addDays(baseTo, -(HRV.baselineMaxDays - 1));
 
-  const rec = await recoveriesByDay(db, baseFrom, date, tz);
+  const sleepFrom = addDays(date, -(SLEEP.windowDays - 1));
+  const [slo, shi] = utcBounds(sleepFrom, date);
+  // Recoveries, nights and pain don't depend on each other: they load together.
+  const [rec, nights, painRows] = await Promise.all([
+    recoveriesByDay(db, baseFrom, date, tz),
+    db
+      .select()
+      .from(sleeps)
+      .where(and(eq(sleeps.nap, false), gte(sleeps.end, slo), lt(sleeps.end, shi))),
+    // With pain monitoring off, logged pain is kept but starts no hold.
+    settings.painMonitoring
+      ? db
+          .select()
+          .from(painEntries)
+          .where(and(gte(painEntries.localDate, addDays(date, -(PAIN_LOOKBACK_DAYS - 1))), lte(painEntries.localDate, date)))
+      : Promise.resolve([]),
+  ]);
   const scored = (d: string) => {
     const r = rec.get(d);
     return r && r.state === SCORED ? r : null;
@@ -171,12 +187,6 @@ export async function loadDayInputs(db: Db, date: string, tz: string, settings: 
   const today = rec.get(date) ?? null;
 
   // Sleep debt over the last windowDays nights.
-  const sleepFrom = addDays(date, -(SLEEP.windowDays - 1));
-  const [slo, shi] = utcBounds(sleepFrom, date);
-  const nights = await db
-    .select()
-    .from(sleeps)
-    .where(and(eq(sleeps.nap, false), gte(sleeps.end, slo), lt(sleeps.end, shi)));
   const shortfalls = nights
     .filter((n) => {
       const d = localDateAtOffset(n.end, n.timezoneOffset, tz);
@@ -185,13 +195,6 @@ export async function loadDayInputs(db: Db, date: string, tz: string, settings: 
     .filter((n) => n.asleepMin !== null && n.needBaselineMin !== null)
     .map((n) => (n.needBaselineMin as number) + (n.needStrainMin ?? 0) + (n.needNapMin ?? 0) - (n.asleepMin as number));
 
-  // With pain monitoring off, logged pain is kept but starts no hold.
-  const painRows = settings.painMonitoring
-    ? await db
-        .select()
-        .from(painEntries)
-        .where(and(gte(painEntries.localDate, addDays(date, -(PAIN_LOOKBACK_DAYS - 1))), lte(painEntries.localDate, date)))
-    : [];
   const pain: PainInput[] = painRows.map((p) => ({ area: p.area, date: p.localDate, max: p.score, context: p.context }));
 
   return {

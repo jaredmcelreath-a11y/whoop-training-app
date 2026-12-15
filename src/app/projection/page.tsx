@@ -12,6 +12,7 @@ import { localDate, weekStart } from "@/lib/log/dates";
 import { ensureWeekProjection, liveWeekProjection, projectionHistory } from "@/lib/plan/projection";
 import { getPlanSettings } from "@/lib/plan/settings";
 import styles from "./projection.module.css";
+import { PageSkeleton } from "@/components/ui/ui";
 
 /** Static shell; the projection streams in. Opened from the Projected Finish card on Today. */
 export default function ProjectionPage() {
@@ -24,7 +25,7 @@ export default function ProjectionPage() {
           </Link>
           <h1 className={styles.title}>Projected Finish</h1>
         </header>
-        <Suspense fallback={<p className={styles.sub}>Loading…</p>}>
+        <Suspense fallback={<PageSkeleton cards={[3, 4]} hot />}>
           <Projection />
         </Suspense>
       </AppPage>

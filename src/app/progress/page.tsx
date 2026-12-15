@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { BigNum, Cap, Card, Meter } from "@/components/ui/ui";
+import { BigNum, Cap, Card, Meter, PageSkeleton } from "@/components/ui/ui";
 import { AppPage } from "@/components/ui/app-page";
 import { redirect } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
@@ -27,7 +27,7 @@ export default function ProgressPage({ searchParams }: { searchParams: SearchPar
     <>
       <AppPage>
         <h1 className={styles.title}>Progress</h1>
-        <Suspense fallback={<p className={styles.sub}>Loading…</p>}>
+        <Suspense fallback={<PageSkeleton cards={[2, 5, 3]} hot />}>
           <ProgressContent searchParams={searchParams} />
         </Suspense>
       </AppPage>

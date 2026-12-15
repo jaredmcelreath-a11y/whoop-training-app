@@ -10,7 +10,7 @@ import { syncRecent } from "./sync";
 import { WhoopReconnectRequired } from "./tokens";
 import { WhoopRateLimited } from "./client";
 import { saveConnection, setConnectionStatus } from "./connection";
-import { ensureFresh } from "./ensure-fresh";
+import { ensureFresh, syncDue } from "./ensure-fresh";
 
 const ENV = {
   WHOOP_CLIENT_ID: "cid",
@@ -101,5 +101,14 @@ describe("ensureFresh", () => {
     await setSync(ago(45));
     vi.mocked(syncRecent).mockRejectedValue(new WhoopRateLimited("429"));
     await expect(ensureFresh(db, 30, now)).rejects.toBeInstanceOf(WhoopRateLimited);
+  });
+});
+
+describe("syncDue", () => {
+  const now = new Date("2026-12-15T18:00:00Z");
+  it("is due with no sync yet or a sync older than 30 minutes, not before", () => {
+    expect(syncDue(null, now)).toBe(true);
+    expect(syncDue(new Date("2026-12-15T17:29:00Z"), now)).toBe(true);
+    expect(syncDue(new Date("2026-12-15T17:31:00Z"), now)).toBe(false);
   });
 });

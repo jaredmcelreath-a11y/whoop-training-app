@@ -13,6 +13,7 @@ import styles from "../records.module.css";
 import { DeleteButton } from "../scans/scan-form";
 import base from "../strength/strength.module.css";
 import { LabForm } from "./lab-form";
+import { PageSkeleton } from "@/components/ui/ui";
 
 const RETEST_AFTER_DAYS = 182;
 
@@ -26,7 +27,7 @@ export default function LabsPage() {
           </Link>
           <h1 className={base.title}>Labs</h1>
         </header>
-        <Suspense fallback={<p className={base.sub}>Loading…</p>}>
+        <Suspense fallback={<PageSkeleton />}>
           <LabsContent />
         </Suspense>
       </AppPage>

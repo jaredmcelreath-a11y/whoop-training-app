@@ -13,6 +13,7 @@ import { latestSweatRates } from "@/lib/nutrition/water";
 import base from "../strength/strength.module.css";
 import styles from "./sweat.module.css";
 import { SweatForm } from "./sweat-form";
+import { PageSkeleton } from "@/components/ui/ui";
 
 const SPORTS = [
   ["run", "Run"],
@@ -31,7 +32,7 @@ export default function SweatPage() {
           </Link>
           <h1 className={base.title}>Sweat-Rate Test</h1>
         </header>
-        <Suspense fallback={<p className={base.sub}>Loading…</p>}>
+        <Suspense fallback={<PageSkeleton />}>
           <SweatContent />
         </Suspense>
       </AppPage>

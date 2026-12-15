@@ -13,6 +13,7 @@ import { todayLifts, yesterdayLifts } from "@/lib/plan/service";
 import { shortDate } from "@/lib/log/strength-view";
 import { startWorkout } from "./actions";
 import styles from "./strength.module.css";
+import { PageSkeleton } from "@/components/ui/ui";
 
 /** Static shell; the session list streams in. */
 export default function StrengthPage() {
@@ -25,7 +26,7 @@ export default function StrengthPage() {
           </Link>
           <h1 className={styles.title}>Strength</h1>
         </header>
-        <Suspense fallback={<p className={styles.sub}>Loading…</p>}>
+        <Suspense fallback={<PageSkeleton cards={[1, 6]} />}>
           <Sessions />
         </Suspense>
       </AppPage>
@@ -39,6 +40,7 @@ async function Sessions() {
   const sessions = await recentSessions(getDb(), 10);
   const today = localDate(new Date(), getEnv().OWNER_TZ);
   const resumable = sessions.some((s) => !s.finished && s.localDate === today);
+  // One after the other: both mark completions, and two passes over the same day must not overlap.
   const lifts = resumable ? [] : await todayLifts(getDb(), new Date(), getEnv().OWNER_TZ);
   const late = resumable ? [] : await yesterdayLifts(getDb(), new Date(), getEnv().OWNER_TZ);
   const choices = [
@@ -51,7 +53,7 @@ async function Sessions() {
       <form action={startWorkout} className={styles.startForm}>
         {resumable ? (
           <SubmitButton className={styles.primary} pendingLabel="Starting…">
-            Resume Today's Workout
+            Resume Today&apos;s Workout
           </SubmitButton>
         ) : (
           <>

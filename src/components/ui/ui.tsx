@@ -108,3 +108,22 @@ export function Meter({ value, max, tone = "good", label }: { value: number; max
 export function SectionTitle({ children }: { children: ReactNode }) {
   return <h2 className={styles.sectionTitle}>{children}</h2>;
 }
+
+/**
+ * Placeholder cards shown while a page streams in, so a tap responds at once. Each number is one
+ * card's count of text rows; `hot` makes the first card the highlighted kind.
+ */
+export function PageSkeleton({ cards = [2, 3, 3], hot = false }: { cards?: number[]; hot?: boolean }) {
+  return (
+    <div className={styles.skeleton} aria-busy="true" aria-label="Loading">
+      {cards.map((rows, i) => (
+        <div key={i} className={styles.card} {...(hot && i === 0 ? { "data-hot": "true" } : {})}>
+          <span className={styles.skelCap} />
+          {Array.from({ length: rows }, (_, r) => (
+            <span key={r} className={styles.skelLine} data-short={r === rows - 1 ? "true" : undefined} />
+          ))}
+        </div>
+      ))}
+    </div>
+  );
+}
