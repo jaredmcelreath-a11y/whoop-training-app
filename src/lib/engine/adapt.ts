@@ -251,9 +251,10 @@ export function adapt(sessions: PlannedSessionDraft[], r: Readiness): { sessions
     }
   }
 
-  // ---- 4. Yellow day, or a worrying multi-day trend: shorter, and easy -------------------
+  // ---- 4. Yellow day, or a worrying multi-day trend: hard work becomes easy ---------------
   // A low HRV trend or elevated resting HR gives at least yellow treatment on a green or unknown
-  // day. Red days are already stricter; the trend is only noted there. Scaling applies once.
+  // day. Red days are already stricter; the trend is only noted there. As in the HRV-guided
+  // trials, only intensity changes: easy sessions keep their full length and are only noted.
   const trends: { ruleId: RuleId; text: string }[] = [];
   const hrvDays = RULES["recovery.hrvTrend"].params.rollingDays;
   const rhrDays = RULES["recovery.rhrTrend"].params.rollingDays;
@@ -263,24 +264,20 @@ export function adapt(sessions: PlannedSessionDraft[], r: Readiness): { sessions
     for (const w of work) {
       const s = w.s;
       if (!ENDURANCE.has(s.kind)) continue;
-      const old = s.durationMin;
       const wasHard = HARD.has(s.intensity) ? s.intensity : null;
-      s.durationMin = shrink(old, Math.round(old * YELLOW.durationFactor));
-      if (wasHard && YELLOW.dropHighIntensity) {
+      const changed = wasHard !== null && YELLOW.dropHighIntensity;
+      if (changed) {
         dropHard(s);
         s.intensity = "z2";
-      } else {
-        scaleHard(s, old);
+        refitLayouts(s);
+        s.title = enduranceTitle(s);
       }
-      refitLayouts(s);
-      s.title = enduranceTitle(s);
-      const easy = wasHard && YELLOW.dropHighIntensity ? `, easy z2 instead of ${wasHard}` : "";
-      const how = `shortened to ${s.durationMin} min${easy}`;
+      const how = changed ? `easy z2 instead of ${wasHard}, full ${s.durationMin} min` : "already easy, keep the full session";
       if (r.color === "yellow") {
-        note(w, "recovery.yellowScale", `Recovery ${score}(yellow) — ${how}`);
-        for (const x of trends) note(w, x.ruleId, x.text);
+        note(w, "recovery.yellowScale", `Recovery ${score}(yellow) — ${how}`, changed);
+        for (const x of trends) note(w, x.ruleId, x.text, changed);
       } else {
-        trends.forEach((x, i) => note(w, x.ruleId, i === 0 ? `${x.text}: ${how}` : x.text));
+        trends.forEach((x, i) => note(w, x.ruleId, i === 0 ? `${x.text}: ${how}` : x.text, changed));
       }
     }
   } else if (trends.length) {

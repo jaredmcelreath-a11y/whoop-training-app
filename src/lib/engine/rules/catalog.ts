@@ -495,7 +495,7 @@ type StrainTargetParams = {
 type DistributionParams = { lowShare: number };
 type ZonesParams = { z1: Range; z2: Range; z3: Range; z4: Range; z5: Range };
 type ColorParams = { green: number; yellow: number };
-type YellowScaleParams = { durationFactor: number; dropHighIntensity: boolean };
+type YellowScaleParams = { dropHighIntensity: boolean };
 type RedSwapParams = { swapTo: "z1_or_mobility"; maxMin: number };
 type HrvTrendParams = {
   rollingDays: number;
@@ -1131,13 +1131,14 @@ export const RULES = deepFreeze({
   "recovery.yellowScale": rule<YellowScaleParams>({
     id: "recovery.yellowScale",
     area: "recovery",
-    statement: "On a yellow day, keep the session but cut its duration to 80% and replace any hard work with easy aerobic work.",
-    why: "Easing off on lower-readiness days, as HRV-guided plans do, gave equal or slightly better fitness gains.",
-    params: { durationFactor: 0.8, dropHighIntensity: true },
+    statement:
+      "On a yellow day, or when the HRV or resting-HR trend is off, replace any hard work with easy aerobic work at the same length. Easy sessions stay as planned.",
+    why: "In HRV-guided plans, low-readiness days swapped hard work for easy, and fitness gains were equal or slightly better.",
+    params: { dropHighIntensity: true },
     evidence: "meta-analysis",
     citations: [GRANERO_GALLEGOS_2020, KIVINIEMI_2007, JAVALOYES_2019],
     caveat:
-      "Studies used raw HRV vs. a personal baseline, not WHOOP's composite score. Dropping intensity is from the studies; the 80% duration cut is practice.",
+      "Studies used raw HRV vs. a personal baseline, not WHOOP's composite score. They changed intensity, not the length of easy sessions, so easy sessions are not shortened.",
   }),
 
   "recovery.redSwap": rule<RedSwapParams>({

@@ -319,7 +319,7 @@ describe("pain monitoring", () => {
 
   it("keeps a recovery cut on a done session, so it still shows what was asked for", async () => {
     await setup({ painMonitoring: false });
-    await seedRecovery(9001, TODAY, 60, 50); // yellow
+    await seedRecovery(9001, TODAY, 60, 20); // red: easy sessions change too (yellow leaves them)
     await db.insert(workouts).values({
       id: "w-done-yellow",
       start: new Date("2026-10-21T12:00:00Z"),
@@ -332,7 +332,8 @@ describe("pain monitoring", () => {
     const done = plan.sessions.find((x) => x.completedRef === "whoop:w-done-yellow")!;
     expect(done.kind).toBe("run");
     expect(done.adjusted).toBe(true);
-    expect(done.durationMin).toBeLessThan(done.before!.durationMin);
+    expect(done.before).not.toBeNull();
+    expect(done.intensity).toBe("z1");
   });
 
   it("drops today's logged changes once their rule stops applying", async () => {
@@ -1155,7 +1156,7 @@ describe("manual check-off", () => {
 describe("change snapshots", () => {
   it("getDayPlan stores the adapted snapshot on changed sessions", async () => {
     await setup();
-    await seedRecovery(3000, TODAY, 45, 50); // yellow
+    await seedRecovery(3000, TODAY, 45, 20); // red
     const plan = await getDayPlan(db, TODAY, NOW, TZ);
     const changed = plan.sessions.filter((s) => s.adjusted);
     expect(changed.length).toBeGreaterThan(0);

@@ -358,9 +358,8 @@ describe("adapt: low streak", () => {
     const r = readiness(day({ recoveryScore: 50, recentScores: [20, 25, 30] }));
     expect(r.lowStreak).toBe(true);
     const [swim, str] = adapt(plan, r).sessions;
-    expect(swim.durationMin).toBe(
-      Math.round(Math.round(40 * LOW.volumeFactor) * YELLOW.durationFactor),
-    );
+    // The streak cut stands; yellow adds no second cut to an easy swim.
+    expect(swim.durationMin).toBe(Math.round(40 * LOW.volumeFactor));
     expect(swim.reasons.map((x) => x.ruleId)).toEqual([
       "recovery.lowStreak",
       "recovery.yellowScale",
@@ -370,31 +369,31 @@ describe("adapt: low streak", () => {
 });
 
 describe("adapt: yellow", () => {
-  it("a yellow tempo run becomes a shorter z2 run", () => {
+  it("a yellow tempo run becomes a z2 run of the same length", () => {
     const [o] = adapt(
       [tempoRun()],
       readiness(day({ recoveryScore: 50 })),
     ).sessions;
     expect(o.kind).toBe("run");
     expect(o.intensity).toBe("z2");
-    expect(o.durationMin).toBe(Math.round(50 * YELLOW.durationFactor));
-    expect(o.durationMin).toBeLessThan(50);
+    expect(o.durationMin).toBe(50);
+    expect(o.adjusted).toBe(true);
     expect(o.details.hardMin).toBeUndefined();
     expect(o.details.structure).toBeUndefined();
     expect(o.title).not.toMatch(/tempo/i);
     expect(o.reasons[0].ruleId).toBe("recovery.yellowScale");
   });
 
-  it("a shortened swim's sets refit to the new duration", () => {
+  it("a yellow easy swim keeps its length and sets, with the reason noted but not marked adjusted", () => {
     const sets = planSwimSets({ durationMin: 40, long: false, weekIndex: 0, recovery: false, drillIndex: 0, poolLengthM: 25, poolUnit: "m", secPer100Yd: 150 })!;
     const [o] = adapt(
       [s({ kind: "swim", title: "Easy swim 40 min", durationMin: 40, details: { swimSets: sets } })],
       readiness(day({ recoveryScore: 50 })),
     ).sessions;
-    const fit = o.details.swimSets as SwimSets;
-    expect(o.durationMin).toBeLessThan(40);
-    expect(fit.rep).toEqual(sets.rep);
-    expect(fit.warmUpMin + (fit.drill?.min ?? 0) + fit.mainMin + fit.coolDownMin).toBe(o.durationMin);
+    expect(o.durationMin).toBe(40);
+    expect(o.details.swimSets as SwimSets).toEqual(sets);
+    expect(o.adjusted).toBe(false);
+    expect(o.reasons).toEqual([{ ruleId: "recovery.yellowScale", text: "Recovery 50% (yellow) — already easy, keep the full session" }]);
   });
 });
 
@@ -464,7 +463,7 @@ describe("adapt: multi-day trend (Ruling 12)", () => {
     rhr7: 52 + RULES["recovery.rhrTrend"].params.elevatedBpm,
   };
 
-  it("green + low HRV trend → yellow-scaled with an hrvTrend reason", () => {
+  it("green + low HRV trend → hard work made easy, same length, with an hrvTrend reason", () => {
     const r = readiness(day(LOW_HRV));
     expect(r.color).toBe("green");
     expect(r.fired.map((f) => f.ruleId)).toContain("recovery.hrvTrend");
@@ -475,7 +474,7 @@ describe("adapt: multi-day trend (Ruling 12)", () => {
     expect(o).toMatchObject({
       kind: "run",
       intensity: "z2",
-      durationMin: Math.round(50 * YELLOW.durationFactor),
+      durationMin: 50,
       adjusted: true,
     });
     expect(o.details.hardMin).toBeUndefined();
@@ -503,7 +502,7 @@ describe("adapt: multi-day trend (Ruling 12)", () => {
     ).sessions;
     expect(o).toMatchObject({
       intensity: "z2",
-      durationMin: Math.round(50 * YELLOW.durationFactor),
+      durationMin: 50,
     });
     expect(o.reasons.map((x) => x.ruleId)).toEqual(["recovery.rhrTrend"]);
     expect(str.reasons).toEqual([
@@ -514,12 +513,12 @@ describe("adapt: multi-day trend (Ruling 12)", () => {
     ]);
   });
 
-  it("yellow + low trend (both trends) → scaled once, reasons list every cause", () => {
+  it("yellow + low trend (both trends) → changed once, reasons list every cause", () => {
     const [o] = adapt(
       [tempoRun()],
       readiness(day({ ...LOW_HRV, ...HIGH_RHR, recoveryScore: 50 })),
     ).sessions;
-    expect(o.durationMin).toBe(Math.round(50 * YELLOW.durationFactor));
+    expect(o.durationMin).toBe(50);
     expect(o.reasons.map((x) => x.ruleId)).toEqual([
       "recovery.yellowScale",
       "recovery.hrvTrend",

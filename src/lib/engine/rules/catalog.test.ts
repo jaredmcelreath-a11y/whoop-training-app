@@ -22,7 +22,7 @@ const REQUIRED: Record<string, string[]> = {
   "intensity.distribution": ["lowShare"],
   "intensity.zones": ["z1", "z2", "z3", "z4", "z5"],
   "recovery.color": ["green", "yellow"],
-  "recovery.yellowScale": ["durationFactor", "dropHighIntensity"],
+  "recovery.yellowScale": ["dropHighIntensity"],
   "recovery.redSwap": ["swapTo", "maxMin"],
   "recovery.hrvTrend": ["rollingDays", "baselineMinDays", "baselineMaxDays", "swcSd"],
   "recovery.rhrTrend": ["rollingDays", "elevatedBpm"],
