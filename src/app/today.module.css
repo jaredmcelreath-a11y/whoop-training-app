@@ -388,9 +388,8 @@
   margin-top: 0;
 }
 
-.more[open] {
-  flex-basis: 100%;
-  order: 1;
+.morePanel {
+  margin-top: 10px;
 }
 
 .moreSummary {
@@ -405,12 +404,8 @@
   font-size: 13px;
   font-weight: 700;
   color: var(--text);
+  font-family: inherit;
   cursor: pointer;
-  list-style: none;
-}
-
-.moreSummary::-webkit-details-marker {
-  display: none;
 }
 
 .moreSummary::after {
@@ -419,7 +414,7 @@
   transition: transform 0.15s ease;
 }
 
-.more[open] > .moreSummary::after {
+.moreSummary[data-open="true"]::after {
   transform: rotate(90deg);
 }
 

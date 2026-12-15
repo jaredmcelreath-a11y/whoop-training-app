@@ -11,7 +11,8 @@ import { canUncheck, changeFor, logLinkFor, reasonView, type ChangeView as Chang
 import { effortLine, sessionMetaLabel } from "@/lib/plan/view";
 import { trainingCardView } from "@/lib/nutrition/fuel-view";
 import styles from "./today.module.css";
-import { WhySheet } from "./why-sheet";
+import { SessionActions } from "./session-actions";
+import { WhyList } from "./why-sheet";
 
 /**
  * "Today's training": finished sessions as one-line rows, then the session to do now in full
@@ -162,21 +163,19 @@ function SessionRow({ s, past, change }: { s: DaySession; past: boolean; change:
           {n}
         </p>
       ))}
-      {/* One row of actions: log it, then what changed and why, which open below the row. */}
-      <div className={styles.actions}>
-        {link && !past ? (
-          <Link href={link.href} className={styles.logLink}>
-            {link.label}
-          </Link>
-        ) : null}
-        {change ? (
-          <details className={styles.more}>
-            <summary className={styles.moreSummary}>What Changed</summary>
-            <ChangeView {...change} />
-          </details>
-        ) : null}
-        <WhySheet entries={v.sheet} />
-      </div>
+      <SessionActions
+        log={
+          link && !past ? (
+            <Link href={link.href} className={styles.logLink}>
+              {link.label}
+            </Link>
+          ) : null
+        }
+        panels={[
+          ...(change ? [{ label: "What Changed", content: <ChangeView {...change} /> }] : []),
+          ...(v.sheet.length ? [{ label: "Why", content: <WhyList entries={v.sheet} /> }] : []),
+        ]}
+      />
     </div>
   );
 }
