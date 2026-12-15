@@ -8,8 +8,9 @@ import { getDb } from "@/db/client";
 import { requireSession } from "@/lib/auth/session";
 import { getEnv } from "@/lib/env";
 import { getPlanSettings } from "@/lib/plan/settings";
-import { formatCardio, recentCardio } from "@/lib/log/cardio";
-import { toZonedLocal } from "@/lib/log/dates";
+import { cardioParts, cardioWeeks, formatCardio, recentCardio } from "@/lib/log/cardio";
+import { localDate, toZonedLocal } from "@/lib/log/dates";
+import { Icon } from "@/components/icon";
 import { formatWhoop } from "@/lib/log/link-whoop";
 import { shortDate } from "@/lib/log/strength-view";
 import { parseCardioKind } from "@/lib/plan/today-view";
@@ -66,22 +67,31 @@ async function CardioContent({ searchParams }: { searchParams: Promise<{ kind?: 
       <section className={base.card}>
         <h2 className={base.cardTitle}>Recent</h2>
         {entries.length ? (
-          <ul className={base.recent}>
-            {entries.map((e) => {
-              const text = formatCardio(e);
-              return (
-                <li key={e.id} className={styles.item}>
-                  <span className={styles.itemText}>
-                    <span className={base.recentDate}>{shortDate(e.localDate)}</span> {text}
-                    {e.whoop ? <span className={base.sub}> · {formatWhoop(e.whoop)}</span> : null}
-                  </span>
-                  <form action={deleteCardioAction.bind(null, e.id)} className={styles.itemForm}>
-                    <DeleteCardioButton label={`${shortDate(e.localDate)} ${text}`} />
-                  </form>
-                </li>
-              );
-            })}
-          </ul>
+          cardioWeeks(entries, localDate(new Date(), tz)).map((g) => (
+            <div key={g.label} className={styles.week}>
+              <h3 className={styles.weekLabel}>{g.label}</h3>
+              <ul className={base.recent}>
+                {g.rows.map((e) => {
+                  const text = formatCardio(e);
+                  const { title, stats } = cardioParts(e);
+                  return (
+                    <li key={e.id} className={styles.item}>
+                      <span className={styles.itemDate}>{shortDate(e.localDate)}</span>
+                      <Icon name={e.kind} size={18} className={styles.itemIcon} />
+                      <span className={styles.itemText}>
+                        <span className={styles.itemTitle}>{title}</span>
+                        <span className={styles.itemStats}>{stats}</span>
+                        {e.whoop ? <span className={styles.itemWhoop}>{formatWhoop(e.whoop)}</span> : null}
+                      </span>
+                      <form action={deleteCardioAction.bind(null, e.id)} className={styles.itemForm}>
+                        <DeleteCardioButton label={`${shortDate(e.localDate)} ${text}`} />
+                      </form>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          ))
         ) : (
           <p className={base.sub}>No cardio yet.</p>
         )}

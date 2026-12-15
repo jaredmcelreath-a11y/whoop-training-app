@@ -80,9 +80,7 @@ async function ProgressContent({ searchParams }: { searchParams: SearchParams })
         {(b) => <ScansSection body={b} />}
       </Section>
       <LabsCard markers={markers} />
-      <Section title="Lifts" data={training}>
-        {(t) => <LiftsSection lifts={t.lifts} range={range} />}
-      </Section>
+      <LiftsCard lifts={training?.lifts ?? null} range={range} />
       <Section title="Endurance" data={training}>
         {(t) => <EnduranceSection training={t} />}
       </Section>
@@ -183,6 +181,30 @@ function ScansSection({ body }: { body: BodyProgress }) {
       </div>
       <p className={styles.small}>Pounds. {scanSplitText(body.scanDelta, body.scans.length)}</p>
     </>
+  );
+}
+
+/** Lifts start closed like Labs: one row or chart per exercise makes a long card. */
+function LiftsCard({ lifts, range }: { lifts: LiftSeries[] | null; range: Range }) {
+  if (lifts === null || lifts.length === 0) {
+    return (
+      <Section title="Lifts" data={lifts}>
+        {(l) => <LiftsSection lifts={l} range={range} />}
+      </Section>
+    );
+  }
+  return (
+    <Card>
+      <details className={styles.labs}>
+        <summary className={styles.labsSummary}>
+          <h2 className={styles.cardTitle}>Lifts</h2>
+          <span className={styles.labsCount}>
+            {lifts.length} {lifts.length === 1 ? "exercise" : "exercises"}
+          </span>
+        </summary>
+        <LiftsSection lifts={lifts} range={range} />
+      </details>
+    </Card>
   );
 }
 

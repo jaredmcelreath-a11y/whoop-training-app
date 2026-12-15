@@ -8,6 +8,8 @@ import {
   cardioFormToInput,
   deleteCardio,
   formatCardio,
+  cardioParts,
+  cardioWeeks,
   recentCardio,
   runEndedAt,
 } from "./cardio";
@@ -104,6 +106,24 @@ describe("addCardio", () => {
     );
     const [row] = await db.select().from(cardioEntries).where(eq(cardioEntries.id, id));
     expect(row.durationS).toBe(1450);
+  });
+});
+
+describe("cardioWeeks", () => {
+  it("groups by Monday week, newest first, with friendly labels", () => {
+    const rows = ["2026-12-15", "2026-12-14", "2026-12-09", "2026-11-30"].map((localDate) => ({ localDate }));
+    expect(cardioWeeks(rows, "2026-12-15").map((g) => [g.label, g.rows.length])).toEqual([
+      ["This Week", 2],
+      ["Last Week", 1],
+      ["Week of Nov 30", 1],
+    ]);
+  });
+});
+
+describe("cardioParts", () => {
+  it("puts kind and distance in the title, time and pace in the stats", () => {
+    expect(cardioParts({ kind: "swim", durationS: 1920, distanceM: 1371.6, avgWatts: null })).toEqual({ title: "Swim · 1,500 yd", stats: "32 min · 2:08 /100yd" });
+    expect(cardioParts({ kind: "bike", durationS: 2700, distanceM: null, avgWatts: 145 })).toEqual({ title: "Bike", stats: "45 min · 145 W" });
   });
 });
 

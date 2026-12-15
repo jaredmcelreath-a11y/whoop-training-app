@@ -1,7 +1,7 @@
 import { desc, eq } from "drizzle-orm";
 import type { Db } from "@/db/client";
 import { cardioEntries, workouts } from "@/db/schema";
-import { localDate, zonedLocalToUtc } from "./dates";
+import { addDays, localDate, weekStart, zonedLocalToUtc } from "./dates";
 import { findWhoopMatch, type LinkedWorkout } from "./link-whoop";
 import { fromMeters, parseNumber, toMeters } from "./units";
 import { CardioInput } from "./validate";
@@ -129,6 +129,36 @@ const LABEL = { run: "Run", bike: "Bike", swim: "Swim" } as const;
  * "Run · 2.0 mi · 24:10 · 12:05 /mi", "Swim · 1,500 yd · 32 min · 2:08 /100yd",
  * "Bike · 10.0 mi · 45 min · 145 W". Swims show yd, runs and rides mi.
  */
+/**
+ * The pieces of a cardio row: `title` names it ("Run · 3.1 mi"), `stats` carries time and
+ * pace or power ("33:02 · 10:40 /mi"). Swims show yd, runs and rides mi.
+ */
+export function cardioParts(e: Pick<CardioEntry, "kind" | "durationS" | "distanceM" | "avgWatts">): { title: string; stats: string } {
+  const [title, ...rest] = formatCardio(e).split(" · ");
+  const dist = e.distanceM && e.distanceM > 0;
+  return dist ? { title: `${title} · ${rest[0]}`, stats: rest.slice(1).join(" · ") } : { title, stats: rest.join(" · ") };
+}
+
+/** Rows grouped by Monday week, newest first, labeled "This Week", "Last Week" or "Week of Dec 1". */
+export function cardioWeeks<T extends { localDate: string }>(rows: T[], today: string): { label: string; rows: T[] }[] {
+  const thisWeek = weekStart(today);
+  const lastWeek = addDays(thisWeek, -7);
+  const groups = new Map<string, T[]>();
+  for (const r of rows) {
+    const w = weekStart(r.localDate);
+    groups.set(w, [...(groups.get(w) ?? []), r]);
+  }
+  return [...groups]
+    .sort(([a], [b]) => b.localeCompare(a))
+    .map(([w, rs]) => ({
+      label: w === thisWeek ? "This Week" : w === lastWeek ? "Last Week" : `Week of ${shortDay(w)}`,
+      rows: rs,
+    }));
+}
+
+const shortDay = (d: string) =>
+  new Intl.DateTimeFormat("en-US", { timeZone: "UTC", month: "short", day: "numeric" }).format(new Date(`${d}T00:00:00Z`));
+
 export function formatCardio(
   e: Pick<CardioEntry, "kind" | "durationS" | "distanceM" | "avgWatts">,
 ): string {
