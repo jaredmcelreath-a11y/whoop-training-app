@@ -1,6 +1,6 @@
 import { and, asc, desc, eq, isNotNull, isNull, ne, sql } from "drizzle-orm";
 import type { Db } from "@/db/client";
-import { exercises, strengthSessions, strengthSets, workouts } from "@/db/schema";
+import { exercises, plannedSessions, strengthSessions, strengthSets, workouts } from "@/db/schema";
 import { localDate } from "./dates";
 import { findWhoopMatch, type LinkedWorkout } from "./link-whoop";
 import { classifyExercise, DEFAULT_EXERCISES, type Category } from "./exercise-catalog";
@@ -295,11 +295,28 @@ export async function recentSessions(db: Db, limit = 10) {
       endedAt: strengthSessions.endedAt,
       exerciseCount: sql<number>`count(distinct ${strengthSets.exerciseId})::int`,
       setCount: sql<number>`count(${strengthSets.id})::int`,
+      // Exercise names in the order first done, for a name when the planned lift is gone.
+      names: sql<string[] | null>`array_agg(${exercises.name} order by ${strengthSets.completedAt}, ${strengthSets.setIndex}) filter (where ${exercises.name} is not null)`,
+      planTitle: sql<string | null>`max(${plannedSessions.title})`,
     })
     .from(strengthSessions)
     .leftJoin(strengthSets, eq(strengthSets.sessionId, strengthSessions.id))
+    .leftJoin(exercises, eq(exercises.id, strengthSets.exerciseId))
+    .leftJoin(plannedSessions, sql`${plannedSessions.id}::text = ${strengthSessions.planRef}`)
     .groupBy(strengthSessions.id)
     .orderBy(desc(strengthSessions.startedAt))
     .limit(limit);
-  return rows.map((r) => ({ ...r, finished: r.endedAt !== null }));
+  return rows.map(({ names, planTitle, ...r }) => ({
+    ...r,
+    finished: r.endedAt !== null,
+    title: planTitle ?? exerciseTitle(names ?? []),
+  }));
+}
+
+/** "Squat, Plank +2": the first two distinct exercises, then how many more. Null with none. */
+export function exerciseTitle(names: string[]): string | null {
+  const distinct = [...new Set(names)];
+  if (!distinct.length) return null;
+  const more = distinct.length - 2;
+  return distinct.slice(0, 2).join(", ") + (more > 0 ? ` +${more}` : "");
 }

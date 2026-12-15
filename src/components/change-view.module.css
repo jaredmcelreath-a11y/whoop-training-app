@@ -43,12 +43,3 @@
 }
 
 /* Sits in the card's padding, above the row's check button. */
-.dot {
-  position: absolute;
-  top: 2px;
-  right: -8px;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--low);
-}

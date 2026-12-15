@@ -22,7 +22,7 @@ const GROUPS: NutrientRow["group"][] = ["Macros", "Vitamins", "Minerals"];
 export default function FuelPage({ searchParams }: { searchParams: SearchParams }) {
   return (
     <>
-      <AppPage title="All Nutrients">
+      <AppPage title="All Nutrients" back={{ href: "/", label: "Today" }}>
         <Suspense fallback={<PageSkeleton cards={[6, 6]} />}>
           <FuelContent searchParams={searchParams} />
         </Suspense>

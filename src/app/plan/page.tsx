@@ -33,7 +33,7 @@ import {
   type RxLine,
 } from "@/lib/plan/view";
 import { WeekPicker } from "./week-picker";
-import { ChangeDot, ChangeView } from "@/components/change-view";
+import { ChangeView } from "@/components/change-view";
 import { CheckButton } from "@/components/check-button";
 import { canUncheck, changeFor, type ChangeView as Change } from "@/lib/plan/today-view";
 import { PlanHeader } from "./plan-nav";
@@ -244,7 +244,6 @@ function Session({ s, checkable, change }: { s: ViewSession; checkable: boolean;
 
   return (
     <li className={styles.session}>
-      {change ? <ChangeDot className={styles.sessionDot} /> : null}
       <div className={styles.sessionRow}>
       <details className={styles.sessionDetails}>
         <summary className={styles.summary}>
@@ -267,6 +266,7 @@ function Session({ s, checkable, change }: { s: ViewSession; checkable: boolean;
             ) : null}
             {s.status === "skipped" ? <span className={styles.skipped}>Skipped</span> : null}
             {s.adjusted ? <span className={styles.adjusted}>{s.adjustedLabel ?? "Adjusted Today"}</span> : null}
+            {change && !s.adjusted ? <span className={styles.adjusted}>Changed</span> : null}
           </span>
         </summary>
         <div className={styles.sessionBody}>

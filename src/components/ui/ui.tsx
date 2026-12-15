@@ -11,10 +11,17 @@ export function PageGlow({ glow }: { glow: Glow }) {
   return <div className={styles.glowLayer} data-glow={glow} aria-hidden="true" />;
 }
 
-/** Page wrapper: top glow, safe-area padding, width cap, optional page title. */
-export function Page({ glow = "accent", title, children }: { glow?: Glow; title?: string; children: ReactNode }) {
+export type BackLink = { href: string; label: string };
+
+/** Page wrapper: top glow, safe-area padding, width cap, optional back link and page title. */
+export function Page({ glow = "accent", title, back, children }: { glow?: Glow; title?: string; back?: BackLink; children: ReactNode }) {
   return (
     <main className={styles.page} data-glow={glow}>
+      {back ? (
+        <Link href={back.href} className={styles.back}>
+          ‹ {back.label}
+        </Link>
+      ) : null}
       {title ? <h1 className={styles.pageTitle}>{title}</h1> : null}
       {children}
     </main>

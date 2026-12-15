@@ -35,8 +35,3 @@ export function ChangeView({ before, now, reasons }: Change) {
     </div>
   );
 }
-
-/** The small red dot on a card the plan changed. `className` moves it for a different card shape. */
-export function ChangeDot({ className }: { className?: string }) {
-  return <span className={className ? `${styles.dot} ${className}` : styles.dot} role="img" aria-label="Changed by the Plan" />;
-}

@@ -285,11 +285,6 @@
 }
 
 /* Inside the session's own rounded box, top-right. */
-.session > .sessionDot {
-  top: 6px;
-  right: 6px;
-}
-
 .summary {
   min-height: 44px;
   padding: 10px 12px;

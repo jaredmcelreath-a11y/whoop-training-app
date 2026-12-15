@@ -103,7 +103,7 @@ function Section<T>({ title, data, children }: { title: string; data: T | null; 
   );
 }
 
-const lb1 = (x: number | null) => (x === null ? "–" : (Math.round(x * 10) / 10).toFixed(1));
+const lb1 = (x: number | null) => (x === null ? "—" : (Math.round(x * 10) / 10).toFixed(1));
 
 function GainCard({ body }: { body: BodyProgress }) {
   const { gain } = body;
@@ -128,14 +128,10 @@ function GainCard({ body }: { body: BodyProgress }) {
   );
 }
 
+/** The chart only: the gain and rate are on the Gain Goal card above. */
 function WeightSection({ body }: { body: BodyProgress }) {
   const { gain } = body;
   const goal = gain.startLb !== null ? gain.startLb + gain.goalLb : undefined;
-  const rate =
-    body.rateLbPerWeek === null
-      ? "Not enough weigh-ins for a rate yet."
-      : `Rate ${signed1(body.rateLbPerWeek)} lb/wk` +
-        (body.targetRateLbPerWeek === null ? "." : ` (target ${signed1(body.targetRateLbPerWeek)} lb/wk).`);
   return (
     <>
       <LineChart
@@ -148,8 +144,7 @@ function WeightSection({ body }: { body: BodyProgress }) {
         emptyText="Log your weight to see a chart"
         emptyHref="/log#weight"
       />
-      <p className={styles.text}>{rate}</p>
-      <p className={styles.text}>{gainLine(gain)}</p>
+      {goal !== undefined ? <p className={styles.small}>Dashed line: goal weight {lb1(goal)} lb</p> : null}
     </>
   );
 }
@@ -209,7 +204,7 @@ function LabsCard({ markers }: { markers: MarkerSummary[] | null }) {
       <details className={styles.labs}>
         <summary className={styles.labsSummary}>
           <h2 className={styles.cardTitle}>Labs</h2>
-          <span className={styles.sub}>
+          <span className={styles.labsCount}>
             {markers.length} {markers.length === 1 ? "marker" : "markers"}
           </span>
         </summary>
@@ -254,15 +249,26 @@ function LiftsSection({ lifts, range }: { lifts: LiftSeries[]; range: Range }) {
       <p className={styles.sub}>
         Total weight moved per week (sets × reps × weight), last {RANGE_LABEL[range].toLowerCase()}. Bodyweight work shows total reps.
       </p>
+      {/* Lifts with too few weeks for a chart: one tidy row each, latest week on the right. */}
+      {lifts.some((l) => liftChart(l).points.length < MIN_LIFT_WEEKS) ? (
+        <ul className={styles.list}>
+          {lifts.map((l) => {
+            const c = liftChart(l);
+            if (c.points.length >= MIN_LIFT_WEEKS) return null;
+            return (
+              <li key={l.exerciseId} className={styles.row}>
+                <span className={styles.rowStatic}>
+                  <span className={styles.rowMain}>{l.name}</span>
+                  <span className={styles.rowSide}>{c.side}</span>
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+      ) : null}
       {lifts.map((l) => {
         const c = liftChart(l);
-        if (c.points.length < MIN_LIFT_WEEKS) {
-          return (
-            <p key={l.exerciseId} className={styles.text}>
-              {c.text}
-            </p>
-          );
-        }
+        if (c.points.length < MIN_LIFT_WEEKS) return null;
         return (
           <div key={l.exerciseId}>
             <h3 className={styles.subTitle}>{l.name}</h3>

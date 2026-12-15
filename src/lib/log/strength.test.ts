@@ -14,6 +14,7 @@ import {
   lastTime,
   listExercises,
   recentSessions,
+  exerciseTitle,
   removeSet,
   startSession,
   startOrResumeSession,
@@ -153,6 +154,16 @@ describe("sessions", () => {
     expect(rows.map((r) => r.id)).toEqual([b.id, a.id]);
     expect(rows[0]).toMatchObject({ exerciseCount: 2, setCount: 3, finished: false });
     expect(rows[1]).toMatchObject({ exerciseCount: 1, setCount: 3, finished: true, localDate: "2026-10-10" });
+    // No planned lift behind them, so each is named by its exercises.
+    expect(rows.map((r) => r.title)).toEqual(["Squat, Plank", "Squat"]);
+  });
+});
+
+describe("exerciseTitle", () => {
+  it("names the first two distinct exercises and counts the rest", () => {
+    expect(exerciseTitle([])).toBeNull();
+    expect(exerciseTitle(["Squat", "Squat", "Row"])).toBe("Squat, Row");
+    expect(exerciseTitle(["Squat", "Row", "Plank", "Row", "Dip"])).toBe("Squat, Row +2");
   });
 });
 

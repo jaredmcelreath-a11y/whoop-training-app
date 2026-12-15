@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ChangeDot, ChangeView } from "@/components/change-view";
+import { ChangeView } from "@/components/change-view";
 import { CheckButton } from "@/components/check-button";
 import { ICON_FOR_KIND, Icon } from "@/components/icon";
 import { Cap, Card } from "@/components/ui/ui";
@@ -95,12 +95,12 @@ function ShortRow({ s, note, change, past }: { s: DaySession; note: string; chan
   );
   return (
     <div className={styles.shortRow}>
-      {change ? <ChangeDot /> : null}
       <CheckButton sessionId={s.id} done={done} locked={done && !canUncheck(s)} />
       {change || link ? (
         <details className={styles.shortMore}>
           <summary className={styles.shortSummary}>
             {title}
+            {change ? <span className={styles.changedTag}>Changed</span> : null}
             <span className={styles.shortNote}>{note}</span>
           </summary>
           {change ? <ChangeView {...change} /> : null}
@@ -129,7 +129,6 @@ function SessionRow({ s, past, change }: { s: DaySession; past: boolean; change:
   const effort = effortLine(s.kind, s.intensity);
   return (
     <div className={styles.session}>
-      {change ? <ChangeDot /> : null}
       <div className={styles.sessionHeadRow}>
         <div className={styles.sessionHead}>
           <p className={styles.sessionTitle}>
@@ -139,6 +138,7 @@ function SessionRow({ s, past, change }: { s: DaySession; past: boolean; change:
           {rest ? null : (
             <p className={styles.small}>
               {[`${s.durationMin} min`, sessionMetaLabel(s.kind, s.intensity)].filter(Boolean).join(" · ")}
+              {change && !v.badge ? <span className={styles.changedTag}>Changed</span> : null}
             </p>
           )}
         </div>
@@ -162,18 +162,21 @@ function SessionRow({ s, past, change }: { s: DaySession; past: boolean; change:
           {n}
         </p>
       ))}
-      {link && !past ? (
-        <Link href={link.href} className={styles.logLink}>
-          {link.label}
-        </Link>
-      ) : null}
-      {change ? (
-        <details className={styles.changed}>
-          <summary className={styles.changedSummary}>What Changed</summary>
-          <ChangeView {...change} />
-        </details>
-      ) : null}
-      <WhySheet entries={v.sheet} />
+      {/* One row of actions: log it, then what changed and why, which open below the row. */}
+      <div className={styles.actions}>
+        {link && !past ? (
+          <Link href={link.href} className={styles.logLink}>
+            {link.label}
+          </Link>
+        ) : null}
+        {change ? (
+          <details className={styles.more}>
+            <summary className={styles.moreSummary}>What Changed</summary>
+            <ChangeView {...change} />
+          </details>
+        ) : null}
+        <WhySheet entries={v.sheet} />
+      </div>
     </div>
   );
 }

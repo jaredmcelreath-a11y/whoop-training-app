@@ -43,19 +43,24 @@ async function CardioContent({ searchParams }: { searchParams: Promise<{ kind?: 
   if (!(await requireSession())) redirect("/login");
   const sp = await searchParams;
   const kind = parseCardioKind(sp.kind);
-  const entries = await recentCardio(getDb(), 10);
+  const db = getDb();
+  const tz = getEnv().OWNER_TZ;
   // "Add Details" from Log: start time and length come from the WHOOP workout; saving links it.
-  const prefill = await whoopPrefill(getDb(), typeof sp.whoop === "string" ? sp.whoop : undefined);
+  const [entries, prefill, settings] = await Promise.all([
+    recentCardio(db, 10),
+    whoopPrefill(db, typeof sp.whoop === "string" ? sp.whoop : undefined),
+    getPlanSettings(db, new Date(), tz),
+  ]);
 
   return (
     <>
       <section className={base.card}>
-        <h2 className={base.cardTitle}>Log Cardio</h2>
+        <h2 className={base.cardTitle}>New Session</h2>
         <CardioForm
           initialKind={kind}
-          defaultStart={toZonedLocal(prefill?.start ?? new Date(), getEnv().OWNER_TZ)}
+          defaultStart={toZonedLocal(prefill?.start ?? new Date(), tz)}
           defaultDurationMin={prefill?.durationMin}
-          askPain={(await getPlanSettings(getDb(), new Date(), getEnv().OWNER_TZ)).painMonitoring}
+          askPain={settings.painMonitoring}
         />
       </section>
       <section className={base.card}>

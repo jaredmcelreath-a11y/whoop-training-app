@@ -11,6 +11,7 @@ import { localDate } from "@/lib/log/dates";
 import { recentSessions } from "@/lib/log/strength";
 import { todayLifts, yesterdayLifts } from "@/lib/plan/service";
 import { shortDate } from "@/lib/log/strength-view";
+import { titleCase } from "@/lib/ui/title-case";
 import { startWorkout } from "./actions";
 import styles from "./strength.module.css";
 import { PageSkeleton } from "@/components/ui/ui";
@@ -81,9 +82,12 @@ async function Sessions() {
               <li key={s.id}>
                 <Link href={`/log/strength/${s.id}`} className={styles.recentLink}>
                   <span className={styles.recentDate}>{shortDate(s.localDate)}</span>
-                  <span className={styles.sub}>
-                    {s.exerciseCount} exercises · {s.setCount} sets
-                    {s.finished ? "" : " · in progress"}
+                  <span className={styles.recentMain}>
+                    <span className={styles.recentTitle}>{s.title ? titleCase(s.title) : "Empty Workout"}</span>
+                    <span className={styles.sub}>
+                      {s.exerciseCount} {s.exerciseCount === 1 ? "exercise" : "exercises"} · {s.setCount} {s.setCount === 1 ? "set" : "sets"}
+                      {s.finished ? "" : " · in progress"}
+                    </span>
                   </span>
                 </Link>
               </li>

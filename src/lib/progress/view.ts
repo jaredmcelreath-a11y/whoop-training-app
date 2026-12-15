@@ -73,7 +73,7 @@ export const thousands = (n: number) => Math.round(n).toLocaleString("en-US");
 export function liftChart(l: {
   name: string;
   weekly: readonly { weekStart: string; sets: number; volumeLb: number | null; totalReps: number }[];
-}): { points: { date: string; value: number }[]; unit: "lb" | "reps"; text: string } {
+}): { points: { date: string; value: number }[]; unit: "lb" | "reps"; text: string; side: string } {
   const weighted = l.weekly.some((w) => w.volumeLb !== null);
   const points = l.weekly.flatMap((w) => {
     const v = weighted ? w.volumeLb : w.totalReps;
@@ -81,10 +81,16 @@ export function liftChart(l: {
   });
   const last = l.weekly[l.weekly.length - 1];
   const sets = last ? `${last.sets} ${last.sets === 1 ? "set" : "sets"}` : "";
+  // `side` is the latest week alone, for a row that shows the name separately.
+  const side = !last
+    ? "no sets"
+    : weighted && last.volumeLb !== null
+      ? `${thousands(last.volumeLb)} lb · ${sets}`
+      : `${thousands(last.totalReps)} reps · ${sets}`;
   const text = !last
     ? `${l.name}: no sets`
     : weighted && last.volumeLb !== null
       ? `${l.name}: ${thousands(last.volumeLb)} lb moved over ${sets}`
       : `${l.name}: ${thousands(last.totalReps)} reps over ${sets}`;
-  return { points, unit: weighted ? "lb" : "reps", text };
+  return { points, unit: weighted ? "lb" : "reps", text, side };
 }

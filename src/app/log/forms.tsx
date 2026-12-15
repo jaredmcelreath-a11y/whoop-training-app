@@ -62,6 +62,7 @@ export function WeeklyForm({ vo2max, whoopAge }: { vo2max: number | null; whoopA
       onSubmit={keepInputOnSubmit(action)}
       className={styles.form}
     >
+      <p className={styles.label}>Once a week, from the WHOOP app&apos;s Healthspan screen.</p>
       <div className={styles.row}>
         <label className={styles.field}>
           <span className={styles.label}>VO2 Max</span>
@@ -71,6 +72,7 @@ export function WeeklyForm({ vo2max, whoopAge }: { vo2max: number | null; whoopA
             inputMode="decimal"
             autoComplete="off"
             defaultValue={vo2max ?? ""}
+            placeholder="e.g. 48"
             className={styles.input}
           />
         </label>
@@ -82,6 +84,7 @@ export function WeeklyForm({ vo2max, whoopAge }: { vo2max: number | null; whoopA
             inputMode="decimal"
             autoComplete="off"
             defaultValue={whoopAge ?? ""}
+            placeholder="e.g. 27.4"
             className={styles.input}
           />
         </label>

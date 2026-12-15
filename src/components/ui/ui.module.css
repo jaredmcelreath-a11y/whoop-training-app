@@ -39,6 +39,15 @@
   display: none;
 }
 
+.back {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-size: 15px;
+  color: var(--sub);
+  text-decoration: none;
+}
+
 .pageTitle {
   font-size: 28px;
   font-weight: 800;

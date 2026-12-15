@@ -60,13 +60,11 @@ export async function TodayFuel({
         ))}
         {t ? null : <p className={styles.small}>No food targets yet. Finish setup below.</p>}
       </Link>
-      {past ? null : waterSource !== "cronometer" ? (
-        <WaterButton />
-      ) : (
-        <p className={styles.small}>Water is counted from Cronometer.</p>
-      )}
-      <p className={styles.small}>{syncedLabel(n.lastSyncedAt, tz)}</p>
-      {note ? <p className={styles.small}>{note}</p> : null}
+      {past || waterSource === "cronometer" ? null : <WaterButton />}
+      {/* One quiet footer line, not a stack of notes. */}
+      <p className={styles.small}>
+        {[waterSource === "cronometer" ? "Water from Cronometer" : null, syncedLabel(n.lastSyncedAt, tz), note].filter(Boolean).join(" · ")}
+      </p>
       {needs.length ? (
         <ul className={styles.needs}>
           {needs.map((x) => (
@@ -83,7 +81,7 @@ export async function TodayFuel({
 }
 
 function Bar({ label, value, target, unit }: FuelRow) {
-  const shown = (x: number | null) => (x === null ? "–" : Math.round(x));
+  const shown = (x: number | null) => (x === null ? "—" : Math.round(x));
   return (
     <div className={styles.barRow}>
       <div className={styles.barHead}>

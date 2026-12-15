@@ -12,6 +12,8 @@ const MIN_POINTS = 2;
 const DOT_RADIUS = 3;
 const TICK_GAP = 4;
 const LABEL_DROP = 14;
+/** Room below the lowest value, as a share of the range, so no line runs through the bottom axis label. */
+const FLOOR_ROOM = 0.18;
 
 type Props = {
   segments: Point[][];
@@ -61,13 +63,15 @@ export function LineChart({
 
   const values = [...segments, ...sec].flat().map((p) => p.value);
   if (goal !== undefined) values.push(goal);
+  const lo = Math.min(...values);
+  const hi = Math.max(...values);
   // One shared scale for raw points and the secondary line.
   const g = chartGeometry([...segments, ...sec], {
     width,
     height,
     pad,
-    yMin: Math.min(...values),
-    yMax: Math.max(...values),
+    yMin: hi > lo ? lo - (hi - lo) * FLOOR_ROOM : lo,
+    yMax: hi,
     format,
   });
   const rawCount = segments.reduce((n, s) => n + s.length, 0);

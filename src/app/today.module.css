@@ -120,19 +120,7 @@
   margin-right: 6px;
 }
 
-.why {
-  margin-top: 4px;
-}
 
-.whySummary {
-  display: flex;
-  align-items: center;
-  min-height: 44px;
-  font-size: 13px;
-  font-weight: 700;
-  color: var(--accent);
-  cursor: pointer;
-}
 
 .whyList {
   list-style: none;
@@ -340,19 +328,7 @@
   position: relative;
 }
 
-.changed {
-  margin-top: 6px;
-}
 
-.changedSummary {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  font-size: 13px;
-  font-weight: 800;
-  color: var(--accent);
-  cursor: pointer;
-}
 
 /* ---- rings ---------------------------------------------------------------- */
 
@@ -397,4 +373,66 @@
 
 .shortSummary::-webkit-details-marker {
   display: none;
+}
+
+/* The session's actions: Log it, then What Changed and Why as quieter pills that open below. */
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.actions .logLink {
+  margin-top: 0;
+}
+
+.more[open] {
+  flex-basis: 100%;
+  order: 1;
+}
+
+.moreSummary {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--card2);
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text);
+  cursor: pointer;
+  list-style: none;
+}
+
+.moreSummary::-webkit-details-marker {
+  display: none;
+}
+
+.moreSummary::after {
+  content: "›";
+  color: var(--sub);
+  transition: transform 0.15s ease;
+}
+
+.more[open] > .moreSummary::after {
+  transform: rotate(90deg);
+}
+
+.changedTag {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--caution);
+  background: color-mix(in srgb, var(--caution) 16%, transparent);
+  vertical-align: middle;
 }

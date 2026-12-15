@@ -6,8 +6,8 @@ import styles from "./today.module.css";
 export function WhySheet({ entries }: { entries: WhyEntry[] }) {
   if (!entries.length) return null;
   return (
-    <details className={styles.why}>
-      <summary className={styles.whySummary}>Why</summary>
+    <details className={styles.more}>
+      <summary className={styles.moreSummary}>Why</summary>
       <ul className={styles.whyList}>
         {entries.map((e, i) => (
           <li key={`${e.ruleId}-${i}`} className={styles.whyItem}>

@@ -22,9 +22,9 @@ export function ozLabel(countedMl: number, targetMl: number): string {
 }
 
 const CONFIDENCE_NOTE = {
-  low: "Low confidence: targets are rough until more data comes in.",
-  medium: "Medium confidence: targets are improving as data comes in.",
-  high: "High confidence in today's targets.",
+  low: "Targets are rough until more data comes in",
+  medium: "Targets are improving as data comes in",
+  high: "Targets are well grounded",
 } as const;
 
 /** The confidence line under the card; null when there are no targets to be confident about. */
@@ -33,9 +33,9 @@ export function confidenceNote(confidence: keyof typeof CONFIDENCE_NOTE, hasTarg
 }
 
 export function syncedLabel(at: Date | null, tz: string): string {
-  if (!at) return "Not synced yet";
+  if (!at) return "Food not synced yet";
   const t = new Intl.DateTimeFormat("en-GB", { timeZone: tz, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(at);
-  return `Last synced from Apple Health ${t}`;
+  return `Food synced from Apple Health ${t}`;
 }
 
 /** Where to fix a missing-setup item: weight → /log, scan → scans, everything else → nutrition settings. */

@@ -308,17 +308,38 @@
 
 .recentLink {
   display: flex;
-  justify-content: space-between;
   align-items: center;
-  gap: 8px;
-  min-height: 48px;
+  gap: 12px;
+  min-height: 56px;
+  padding: 6px 0;
   border-bottom: 1px solid var(--line);
   text-decoration: none;
   color: var(--text);
 }
 
 .recentDate {
-  font-weight: 600;
+  flex: none;
+  width: 52px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--sub);
+}
+
+.recentMain {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.recentTitle {
+  font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.recentMain .sub {
+  font-size: 12.5px;
 }
 
 .error {

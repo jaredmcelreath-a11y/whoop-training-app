@@ -32,11 +32,11 @@ describe("oz formatting", () => {
 
 describe("syncedLabel", () => {
   it("says not synced without a date", () => {
-    expect(syncedLabel(null, "UTC")).toBe("Not synced yet");
+    expect(syncedLabel(null, "UTC")).toBe("Food not synced yet");
   });
   it("shows HH:MM in the zone", () => {
-    expect(syncedLabel(new Date("2026-10-21T14:05:00Z"), "UTC")).toBe("Last synced from Apple Health 14:05");
-    expect(syncedLabel(new Date("2026-10-21T14:05:00Z"), "America/New_York")).toBe("Last synced from Apple Health 10:05");
+    expect(syncedLabel(new Date("2026-10-21T14:05:00Z"), "UTC")).toBe("Food synced from Apple Health 14:05");
+    expect(syncedLabel(new Date("2026-10-21T14:05:00Z"), "America/New_York")).toBe("Food synced from Apple Health 10:05");
   });
 });
 
@@ -70,8 +70,8 @@ describe("confidenceNote", () => {
     expect(confidenceNote("low", false)).toBeNull();
   });
   it("describes the confidence when targets exist", () => {
-    expect(confidenceNote("low", true)).toMatch(/low confidence/i);
-    expect(confidenceNote("high", true)).toMatch(/high confidence/i);
+    expect(confidenceNote("low", true)).toMatch(/rough/i);
+    expect(confidenceNote("high", true)).toMatch(/well grounded/i);
   });
 });
 

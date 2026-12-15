@@ -60,16 +60,16 @@
 /* ---- targets --------------------------------------------------------------- */
 
 /* Three per row; a short last row (two chips) sits centred. */
+/* Calories across the top, then protein, carbs, fat and water in one even row. */
 .targets {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 6px;
   margin-top: 8px;
 }
 
-.targets > * {
-  flex: 0 0 calc((100% - 12px) / 3);
+.targets > :first-child {
+  grid-column: 1 / -1;
 }
 
 .needs {
