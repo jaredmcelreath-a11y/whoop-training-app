@@ -12,8 +12,9 @@ const MIN_POINTS = 2;
 const DOT_RADIUS = 3;
 const TICK_GAP = 4;
 const LABEL_DROP = 14;
-/** Room below the lowest value, as a share of the range, so no line runs through the bottom axis label. */
-const FLOOR_ROOM = 0.18;
+/** Room below the lowest value and above the highest, as a share of the range, so no line or dot sits on an axis label. */
+const FLOOR_ROOM = 0.3;
+const TOP_ROOM = 0.12;
 
 type Props = {
   segments: Point[][];
@@ -71,7 +72,7 @@ export function LineChart({
     height,
     pad,
     yMin: hi > lo ? lo - (hi - lo) * FLOOR_ROOM : lo,
-    yMax: hi,
+    yMax: hi > lo ? hi + (hi - lo) * TOP_ROOM : hi,
     format,
   });
   const rawCount = segments.reduce((n, s) => n + s.length, 0);
@@ -87,9 +88,6 @@ export function LineChart({
           {g.yTicks.map((t, i) => (
             <g key={i}>
               <line className={styles.grid} x1={pad} x2={width - pad} y1={t.y} y2={t.y} />
-              <text className={styles.tick} x={pad} y={t.y - TICK_GAP}>
-                {t.label}
-              </text>
             </g>
           ))}
           {goal !== undefined && (
@@ -109,6 +107,12 @@ export function LineChart({
               cy={p.y}
               r={DOT_RADIUS}
             />
+          ))}
+          {/* Axis labels last, so the shaded area never covers them. */}
+          {g.yTicks.map((t, i) => (
+            <text key={`t${i}`} className={styles.tick} x={pad} y={t.y - TICK_GAP}>
+              {t.label}
+            </text>
           ))}
           {g.xLabels.map((l, i) => (
             <text
