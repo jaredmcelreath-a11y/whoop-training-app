@@ -1,4 +1,5 @@
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { RULES } from "@/lib/engine/rules/catalog";
 import type { Db } from "@/db/client";
 import { createTestDb } from "@/db/test-db";
 import { bodyScans, nutritionSettings, planSettings, weightEntries } from "@/db/schema";
@@ -73,8 +74,8 @@ describe("getBodyProgress", () => {
   it("gives a target rate from the phase percentage and the latest average", async () => {
     await db.insert(weightEntries).values({ localDate: TODAY, weightLb: 200 });
     const p = await getBodyProgress(db, NOW, TZ, "4w");
-    // Season starts 2026-10-12, so this is the gain phase: 0.5% of 200 lb.
-    expect(p.targetRateLbPerWeek).toBeCloseTo(1, 6);
+    // Season starts 2026-10-12, so this is the gain phase: the gain-phase share of 200 lb.
+    expect(p.targetRateLbPerWeek).toBeCloseTo((RULES["nutrition.gainRate"].params.pctBodyweightPerWeek * 200) / 100, 6);
   });
 
   it("lists scans oldest first with a delta", async () => {

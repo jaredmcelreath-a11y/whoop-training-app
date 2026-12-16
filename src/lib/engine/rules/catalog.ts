@@ -1984,13 +1984,13 @@ export const RULES = deepFreeze({
     id: "nutrition.gainRate",
     area: "nutrition",
     statement:
-      "In the muscle-gain phase, aim to gain about 0.5% of bodyweight a week. After it, base and build weeks use 0.25% while some of the goal remains. Peak, taper and race weeks get no surplus.",
+      "In the muscle-gain phase, aim to gain about 0.25% of bodyweight a week. After it, base and build weeks use 0.15% while some of the goal remains. Peak, taper and race weeks get no surplus.",
     why: "Slow gains favour muscle over fat. Race preparation always comes before gaining.",
-    params: { pctBodyweightPerWeek: 0.5, minPct: 0.25 },
+    params: { pctBodyweightPerWeek: 0.25, minPct: 0.15 },
     evidence: "practice",
     citations: [ctx(IRAKI_2019)],
     caveat:
-      "Iraki 2019 (a narrative review for bodybuilders, a different population; context) suggests about 0.25-0.5% of bodyweight a week for novice and intermediate lifters, with a 10-20% energy surplus. Using it for a triathlete who lifts, and the 0.25% rate outside the gain phase, are the owner's decisions (practice).",
+      "Iraki 2019 (a narrative review for bodybuilders, a different population; context) suggests about 0.25-0.5% of bodyweight a week for novice and intermediate lifters, with a 10-20% energy surplus. The owner chose the low end of that range (about 0.35 lb a week at 145 lb) to limit fat gain alongside heavy endurance training; that, and the 0.15% rate outside the gain phase, are practice.",
   }),
 
   "nutrition.calibration": rule<CalibrationParams>({
