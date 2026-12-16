@@ -431,3 +431,33 @@
   background: color-mix(in srgb, var(--caution) 16%, transparent);
   vertical-align: middle;
 }
+
+/* LogReminder: one tappable row per thing still to log today. */
+.todoList {
+  list-style: none;
+  padding: 0;
+  margin: 4px 0 0;
+}
+
+.todoLink {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 44px;
+  border-bottom: 1px solid var(--line);
+  color: var(--text);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.todoList li:last-child .todoLink {
+  border-bottom: 0;
+}
+
+.todoHint {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--accent);
+  text-align: right;
+}

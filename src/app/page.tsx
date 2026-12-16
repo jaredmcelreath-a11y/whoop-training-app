@@ -22,6 +22,7 @@ import styles from "./today.module.css";
 import { TodayFuel } from "./today-fuel";
 import { TodayTraining } from "./today-training";
 import { WhoopSync } from "./whoop-sync";
+import { LogReminder } from "./log-reminder";
 import { noonOf, parseTodayDate } from "./today-date";
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
@@ -131,6 +132,11 @@ async function TodayContent({ searchParams }: { searchParams: SearchParams }) {
         <StatChip label="Resting HR" value={t.rhr === null ? null : `${Math.round(t.rhr)} bpm`} />
         <WeightChip t={t} />
       </div>
+      {past ? null : (
+        <Suspense fallback={null}>
+          <LogReminder db={db} date={date} />
+        </Suspense>
+      )}
       {/* Just the time; the split, goal and chart are on /projection. */}
       {projection ? (
         <Card hot href="/projection">
