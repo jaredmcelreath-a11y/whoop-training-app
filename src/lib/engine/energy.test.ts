@@ -7,6 +7,7 @@ import {
   microTargets,
   plannedExerciseKcal,
   weeklyCalorieTarget,
+  weeklyGainPct,
   type DayTargetsInput,
 } from "@/lib/engine/energy";
 
@@ -228,6 +229,17 @@ describe("weeklyCalorieTarget (surplus by phase)", () => {
 
   it("goal reached → none", () => {
     expect(weeklyCalorieTarget({ ...base, remainingGoalLb: 0, gainPhase: true, phase: "base" }).kcal).toBe(2800);
+  });
+
+  it("recomp → the burn estimate in every phase, citing the recomp rule", () => {
+    for (const phase of ["base", "build", "peak"] as const) {
+      const r = weeklyCalorieTarget({ ...base, gainPhase: true, phase, bodyGoal: "recomp" });
+      expect(r.kcal).toBe(2800);
+      expect(r.surplusKcal).toBe(0);
+      expect(r.ruleIds[0]).toBe("nutrition.recomp");
+      expect(r.reasons[0].text).toMatch(/^Recomp: no surplus/);
+    }
+    expect(weeklyGainPct({ gainPhase: true, phase: "base", remainingGoalLb: 10, bodyGoal: "recomp" })).toBe(0);
   });
 });
 

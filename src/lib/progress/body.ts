@@ -27,6 +27,8 @@ export type BodyProgress = {
   gain: { startLb: number | null; currentLb: number | null; gainedLb: number | null; goalLb: number; countsFrom: string };
   scans: ScanLite[];
   scanDelta: ScanDelta | null;
+  /** Which goal card Progress shows: the gain goal, or recomp (scans and a steady weight). */
+  bodyGoal: "gain" | "recomp";
 };
 
 export async function getBodyProgress(db: Db, now: Date, tz: string, range: Range): Promise<BodyProgress> {
@@ -87,7 +89,7 @@ export async function getBodyProgress(db: Db, now: Date, tz: string, range: Rang
       week = null;
     }
     const remainingGoalLb = startLb !== null ? ns.gainGoalLb - (latestAvg - startLb) : ns.gainGoalLb;
-    const pct = week ? weeklyGainPct({ gainPhase: week.gainPhase, phase: week.phase, remainingGoalLb }) : 0;
+    const pct = week ? weeklyGainPct({ gainPhase: week.gainPhase, phase: week.phase, remainingGoalLb, bodyGoal: ns.bodyGoal }) : 0;
     targetRateLbPerWeek = (pct * latestAvg) / PERCENT;
   }
 
@@ -102,5 +104,6 @@ export async function getBodyProgress(db: Db, now: Date, tz: string, range: Rang
     gain: { startLb, currentLb: latestAvg, gainedLb, goalLb: ns.gainGoalLb, countsFrom: ps.seasonStart },
     scans,
     scanDelta: scanDelta(scans, ps.seasonStart),
+    bodyGoal: ns.bodyGoal,
   };
 }

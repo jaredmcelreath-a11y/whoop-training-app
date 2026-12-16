@@ -48,6 +48,12 @@ export function gainLine(g: { startLb: number | null; currentLb: number | null; 
   return `${signed1(g.gainedLb)} of ${g.goalLb} lb`;
 }
 
+/** Body fat % from a scan's fat and weight, one decimal; null when either is missing. */
+export function scanBodyFatPct(s: { weightLb: number | null; fatMassLb: number | null }): number | null {
+  if (s.weightLb === null || s.fatMassLb === null || !(s.weightLb > 0)) return null;
+  return Math.round((s.fatMassLb / s.weightLb) * 1000) / 10;
+}
+
 const SCAN_CAVEAT = "Single scans vary; the trend across several scans matters more.";
 
 /** Lean vs fat change since the baseline scan. */

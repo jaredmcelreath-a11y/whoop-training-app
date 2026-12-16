@@ -455,6 +455,8 @@ export const nutritionSettings = pgTable(
       .notNull()
       .default("app"),
     supplements: jsonb("supplements").$type<Supplement[]>().notNull().default([]),
+    /** "gain": a surplus toward the gain goal; "recomp": maintenance calories, steady weight. */
+    bodyGoal: text("body_goal", { enum: ["gain", "recomp"] }).notNull().default("gain"),
     gainGoalLb: doublePrecision("gain_goal_lb").notNull().default(15),
     gainStartWeightLb: doublePrecision("gain_start_weight_lb"),
     updatedAt: ts("updated_at").notNull().defaultNow(),

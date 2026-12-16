@@ -56,6 +56,7 @@ describe("nutritionPatchFromForm", () => {
           { name: "Vitamin Q", timing: "morning" },
           { name: "Mineral Z", timing: "with_meal" },
         ],
+        bodyGoal: "gain",
         gainGoalLb: 8.5,
         gainStartWeightLb: 150,
       },
@@ -66,7 +67,16 @@ describe("nutritionPatchFromForm", () => {
     const res = nutritionPatchFromForm(
       fd([["refProfile", ""], ["mealsPerDay", "3"], ["waterSource", "both"], ["gainGoalLb", "5"], ["gainStartWeightLb", ""]]),
     );
-    expect(res).toMatchObject({ ok: true, patch: { refProfile: null, gainStartWeightLb: null, supplements: [] } });
+    expect(res).toMatchObject({ ok: true, patch: { refProfile: null, gainStartWeightLb: null, supplements: [], bodyGoal: "gain" } });
+  });
+
+  it("reads the body goal, and rejects an unknown one", () => {
+    const withGoal = (g: string) => {
+      const map = new Map([...BASE, ["bodyGoal", g] as [string, string]]);
+      return nutritionPatchFromForm(fd([...map]));
+    };
+    expect(withGoal("recomp")).toMatchObject({ ok: true, patch: { bodyGoal: "recomp" } });
+    expect(withGoal("bulk").ok).toBe(false);
   });
 
   it("rejects meals outside 3-6, bad numbers, bad enums and too many rows", () => {

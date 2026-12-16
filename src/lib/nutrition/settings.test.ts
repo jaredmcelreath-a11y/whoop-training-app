@@ -21,6 +21,7 @@ describe("getNutritionSettings", () => {
       mealsPerDay: 4,
       waterSource: "app",
       supplements: [],
+      bodyGoal: "gain",
       gainGoalLb: 15,
       gainStartWeightLb: null,
     });

@@ -1,0 +1,1 @@
+ALTER TABLE "nutrition_settings" ADD COLUMN "body_goal" text DEFAULT 'gain' NOT NULL;

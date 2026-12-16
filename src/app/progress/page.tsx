@@ -12,7 +12,7 @@ import { listMarkers, type MarkerSummary } from "@/lib/log/records";
 import { getBodyProgress, type BodyProgress } from "@/lib/progress/body";
 import { splitAtGaps, type LiftSeries, type Point, type Range } from "@/lib/progress/series";
 import { getTrainingProgress, type TrainingProgress } from "@/lib/progress/training";
-import { gainLine, liftChart, minSec, paceLabel, parseRange, RANGE_LABEL, RANGES, scanSplitText, shortDate, signed1, thousands } from "@/lib/progress/view";
+import { gainLine, liftChart, scanBodyFatPct, minSec, paceLabel, parseRange, RANGE_LABEL, RANGES, scanSplitText, shortDate, signed1, thousands } from "@/lib/progress/view";
 import styles from "./progress.module.css";
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
@@ -72,7 +72,7 @@ async function ProgressContent({ searchParams }: { searchParams: SearchParams })
           </Link>
         ))}
       </nav>
-      {body ? <GainCard body={body} /> : null}
+      {body ? body.bodyGoal === "recomp" ? <RecompCard body={body} /> : <GainCard body={body} /> : null}
       <Section title="Weight" data={body}>
         {(b) => <WeightSection body={b} />}
       </Section>
@@ -102,6 +102,29 @@ function Section<T>({ title, data, children }: { title: string; data: T | null; 
 }
 
 const lb1 = (x: number | null) => (x === null ? "—" : (Math.round(x * 10) / 10).toFixed(1));
+
+/** Recomp: the scale should hold steady, so the card leads with body fat from the latest scan. */
+function RecompCard({ body }: { body: BodyProgress }) {
+  const latest = body.scans.at(-1);
+  const bf = latest ? scanBodyFatPct(latest) : null;
+  const rate =
+    body.rateLbPerWeek === null ? "Not enough weigh-ins for a rate yet" : `Weight ${signed1(body.rateLbPerWeek)} lb/wk · aim: about steady`;
+  return (
+    <Card hot>
+      <Cap>Recomp</Cap>
+      {bf === null || !latest ? (
+        <p className={styles.text}>Log a body scan to track lean vs fat.</p>
+      ) : (
+        <>
+          <BigNum unit="% body fat">{bf.toFixed(1)}</BigNum>
+          <p className={styles.small}>Latest scan {shortDate(latest.scannedOn)}</p>
+        </>
+      )}
+      <p className={styles.text}>{rate}</p>
+      {body.scans.length ? <p className={styles.small}>{scanSplitText(body.scanDelta, body.scans.length)}</p> : null}
+    </Card>
+  );
+}
 
 function GainCard({ body }: { body: BodyProgress }) {
   const { gain } = body;

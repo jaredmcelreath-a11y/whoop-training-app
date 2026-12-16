@@ -296,6 +296,16 @@ const IRAKI_2019: Citation = {
   evidence: "expert",
 };
 
+const BARAKAT_2020: Citation = {
+  authors: "Barakat C, Pearson J, Escalante G, Campbell B, De Souza EO",
+  year: 2020,
+  title: "Body Recomposition: Can Trained Individuals Build Muscle and Lose Fat at the Same Time?",
+  venue: "Strength & Conditioning Journal 42(5):7-21",
+  url: "https://doi.org/10.1519/SSC.0000000000000584",
+  doi: "10.1519/SSC.0000000000000584",
+  evidence: "expert",
+};
+
 const SHCHERBINA_2017: Citation = {
   authors: "Shcherbina A, Mattsson CM, Waggott D, Salisbury H, Christle JW, Hastie T, Wheeler MT, Ashley EA",
   year: 2017,
@@ -555,6 +565,7 @@ type CarbsByLoadParams = { tiers: CarbTier[] };
 type FatMinParams = { pctKcalMin: number };
 type EnergyAvailabilityParams = { floorKcalPerKgFfm: number; targetKcalPerKgFfm: number; ffmFallbackFraction: number };
 type GainRateParams = { pctBodyweightPerWeek: number; minPct: number };
+type RecompParams = { surplusPct: number };
 type CalibrationParams = {
   windowDays: number;
   minDaysWithData: number;
@@ -1991,6 +2002,19 @@ export const RULES = deepFreeze({
     citations: [ctx(IRAKI_2019)],
     caveat:
       "Iraki 2019 (a narrative review for bodybuilders, a different population; context) suggests about 0.25-0.5% of bodyweight a week for novice and intermediate lifters, with a 10-20% energy surplus. The owner chose the low end of that range (about 0.35 lb a week at 145 lb) to limit fat gain alongside heavy endurance training; that, and the 0.15% rate outside the gain phase, are practice.",
+  }),
+
+  "nutrition.recomp": rule<RecompParams>({
+    id: "nutrition.recomp",
+    area: "nutrition",
+    statement:
+      "With the recomp goal, every week's calorie target is the burn estimate: a 0% surplus, so weight stays about steady. Protein, carbs around training and the energy-availability floor work as usual.",
+    why: "With high protein and steady lifting, muscle can go up and fat down at a steady weight, just more slowly.",
+    params: { surplusPct: 0 },
+    evidence: "expert",
+    citations: [BARAKAT_2020],
+    caveat:
+      "Barakat 2020 is a narrative review; the trials it covers are small and mostly in lifters, not endurance athletes. It suggests maintenance or a small deficit; eating at maintenance is the owner's choice (practice). Progress shows on scans and the waist, not the scale.",
   }),
 
   "nutrition.calibration": rule<CalibrationParams>({

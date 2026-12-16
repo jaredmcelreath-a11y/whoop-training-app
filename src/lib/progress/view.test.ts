@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
 import type { ScanDelta } from "./series";
-import { gainLine, liftChart, minSec, paceLabel, parseRange, scanSplitText, shortDate } from "./view";
+import { gainLine, liftChart, minSec, paceLabel, parseRange, scanBodyFatPct, scanSplitText, shortDate } from "./view";
+
+describe("scanBodyFatPct", () => {
+  it("is fat over weight to one decimal, null with a missing number", () => {
+    expect(scanBodyFatPct({ weightLb: 144.6, fatMassLb: 23.6 })).toBe(16.3);
+    expect(scanBodyFatPct({ weightLb: null, fatMassLb: 23.6 })).toBeNull();
+    expect(scanBodyFatPct({ weightLb: 144.6, fatMassLb: null })).toBeNull();
+  });
+});
 
 const scan = (scannedOn: string) => ({ scannedOn, weightLb: 150, leanMassLb: 120, fatMassLb: 30 });
 const delta = (leanLb: number | null, fatLb: number | null, leanSharePct: number | null): ScanDelta => ({

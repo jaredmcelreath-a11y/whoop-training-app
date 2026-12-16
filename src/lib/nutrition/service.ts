@@ -405,7 +405,7 @@ export async function getDayNutrition(db: Db, date: string, now: Date, tz: strin
 
   // Gain goal. Its needs only matter in a week that can have a surplus (gain phase, or a base or
   // build week while the goal remains).
-  const surplusWeek = seasonWeek !== null && weeklyGainPct({ ...seasonWeek, remainingGoalLb: ns.gainGoalLb }) > 0;
+  const surplusWeek = seasonWeek !== null && weeklyGainPct({ ...seasonWeek, remainingGoalLb: ns.gainGoalLb, bodyGoal: ns.bodyGoal }) > 0;
   let startLb = ns.gainStartWeightLb;
   if (!isPos(startLb)) {
     const [first] = await db
@@ -438,6 +438,7 @@ export async function getDayNutrition(db: Db, date: string, now: Date, tz: strin
           gainPhase: seasonWeek.gainPhase,
           phase: seasonWeek.phase,
           remainingGoalLb,
+          bodyGoal: ns.bodyGoal,
         })
       : {
           kcal: estimate.tdeeKcal,

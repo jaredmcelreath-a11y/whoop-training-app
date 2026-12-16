@@ -71,6 +71,14 @@ describe("getBodyProgress", () => {
     expect(long.weights).toHaveLength(3);
   });
 
+  it("in recomp the target rate is steady and the goal is reported", async () => {
+    await db.insert(weightEntries).values({ localDate: TODAY, weightLb: 200 });
+    await updateNutritionSettings(db, { bodyGoal: "recomp" });
+    const p = await getBodyProgress(db, NOW, TZ, "4w");
+    expect(p.bodyGoal).toBe("recomp");
+    expect(p.targetRateLbPerWeek).toBe(0);
+  });
+
   it("gives a target rate from the phase percentage and the latest average", async () => {
     await db.insert(weightEntries).values({ localDate: TODAY, weightLb: 200 });
     const p = await getBodyProgress(db, NOW, TZ, "4w");

@@ -26,6 +26,19 @@ const WATER_OPTIONS: { value: NutritionSettings["waterSource"]; label: string; t
   },
 ];
 
+const GOAL_OPTIONS: { value: NutritionSettings["bodyGoal"]; label: string; text: string }[] = [
+  {
+    value: "gain",
+    label: "Gain",
+    text: "A small calorie surplus toward the gain goal below. Peak, taper and race weeks have none.",
+  },
+  {
+    value: "recomp",
+    label: "Recomp",
+    text: "Maintenance calories every week: build muscle and lose fat slowly at a steady weight. Track it with scans.",
+  },
+];
+
 let nextRowId = 0;
 type Row = { id: number; name: string; timing: NutritionSettings["supplements"][number]["timing"]; amount: string };
 
@@ -168,8 +181,20 @@ function FormBody({
         {rows.length >= MAX_SUPPLEMENT_ROWS ? <p className={styles.text}>Up to {MAX_SUPPLEMENT_ROWS} rows.</p> : null}
       </fieldset>
 
+      <fieldset className={styles.card}>
+        <legend className={styles.cardTitle}>Body Goal</legend>
+        {GOAL_OPTIONS.map((o) => (
+          <label key={o.value} className={styles.radio}>
+            <input type="radio" name="bodyGoal" value={o.value} defaultChecked={settings.bodyGoal === o.value} />
+            <span className={styles.radioLabel}>{o.label}</span>
+            <span className={styles.radioText}>{o.text}</span>
+          </label>
+        ))}
+      </fieldset>
+
       <section className={styles.card}>
         <h2 className={styles.cardTitle}>Gain Goal</h2>
+        <p className={styles.text}>Used with the Gain goal.</p>
         <label className={styles.field}>
           <span className={styles.label}>Goal (lb to Gain)</span>
           <input

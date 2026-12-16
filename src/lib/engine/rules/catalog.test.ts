@@ -49,6 +49,7 @@ const REQUIRED: Record<string, string[]> = {
   "nutrition.fatMin": ["pctKcalMin"],
   "nutrition.energyAvailability": ["floorKcalPerKgFfm", "targetKcalPerKgFfm", "ffmFallbackFraction"],
   "nutrition.gainRate": ["pctBodyweightPerWeek", "minPct"],
+  "nutrition.recomp": ["surplusPct"],
   "nutrition.calibration": ["windowDays", "minDaysWithData", "kcalPerLbChange", "maxWeeklyStepKcal", "highConfidenceDays"],
   "nutrition.initialTdee": ["whoopDaysMin", "whoopWindowDays", "fallbackActivityFactor", "mifflin"],
   "nutrition.dayDistribution": ["maxDailySwingPct"],

@@ -92,12 +92,15 @@ export function nutritionPatchFromForm(fd: FormData): FormParse {
     return { ok: false, error: "Start weight must be a number of pounds above zero, or left blank" };
   }
   const profileRaw = text(fd, "refProfile");
+  // An older form without the goal choice keeps gaining.
+  const bodyGoal = text(fd, "bodyGoal") || "gain";
 
   const patch = {
     refProfile: profileRaw === "" ? null : profileRaw,
     mealsPerDay: meals,
     waterSource: text(fd, "waterSource"),
     supplements,
+    bodyGoal,
     gainGoalLb: goal,
     gainStartWeightLb: start,
   };

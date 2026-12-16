@@ -195,15 +195,24 @@ export function calibrateTdee(i: CalibrateInput): CalibrateResult {
 // Weekly calorie target
 // ---------------------------------------------------------------------------
 
-export type WeeklyTargetInput = { tdee: number; weightLb: number; gainPhase: boolean; phase: Phase; remainingGoalLb: number };
+export type WeeklyTargetInput = {
+  tdee: number;
+  weightLb: number;
+  gainPhase: boolean;
+  phase: Phase;
+  remainingGoalLb: number;
+  /** "recomp" means maintenance calories in every week; omitted means "gain". */
+  bodyGoal?: "gain" | "recomp";
+};
 export type WeeklyTargetResult = { kcal: number; surplusKcal: number; ruleIds: RuleId[]; reasons: Reason[] };
 
 /**
- * The weekly gain target as a percentage of bodyweight: 0 once the goal is reached or in a
- * peak, taper or race week; pctBodyweightPerWeek in the gain phase; minPct in other weeks.
+ * The weekly gain target as a percentage of bodyweight: 0 in recomp, once the goal is reached, or
+ * in a peak, taper or race week; pctBodyweightPerWeek in the gain phase; minPct in other weeks.
  */
-export function weeklyGainPct(i: Pick<WeeklyTargetInput, "gainPhase" | "phase" | "remainingGoalLb">): number {
+export function weeklyGainPct(i: Pick<WeeklyTargetInput, "gainPhase" | "phase" | "remainingGoalLb" | "bodyGoal">): number {
   const p = RULES["nutrition.gainRate"].params;
+  if (i.bodyGoal === "recomp") return RULES["nutrition.recomp"].params.surplusPct;
   if (i.remainingGoalLb <= 0) return 0;
   if (i.phase === "peak" || i.phase === "taper" || i.phase === "race") return 0;
   return i.gainPhase ? p.pctBodyweightPerWeek : p.minPct;
@@ -227,6 +236,15 @@ export function weeklyCalorieTarget(i: WeeklyTargetInput): WeeklyTargetResult {
     ruleIds: [id],
     reasons: [{ ruleId: id, text: `${why}: no surplus, target is the burn estimate ${r0(i.tdee)} kcal.` }],
   });
+  if (i.bodyGoal === "recomp") {
+    const rid = "nutrition.recomp" as const;
+    return {
+      kcal: i.tdee,
+      surplusKcal: 0,
+      ruleIds: [rid, "nutrition.calibration"],
+      reasons: [{ ruleId: rid, text: `Recomp: no surplus, target is the burn estimate ${r0(i.tdee)} kcal, so weight stays about steady.` }],
+    };
+  }
   const pct = weeklyGainPct(i);
   if (pct === 0) return none(i.remainingGoalLb <= 0 ? "Gain goal reached" : `${cap(i.phase)} week`);
   const surplusKcal = (i.weightLb * pct * kcalPerLb) / PERCENT / DAYS_PER_WEEK;

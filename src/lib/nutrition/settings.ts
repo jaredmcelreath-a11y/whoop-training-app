@@ -13,6 +13,8 @@ export type NutritionSettings = {
     /** As typed, e.g. "10 g"; null when not set. */
     amount?: string | null;
   }[];
+  /** "gain": a surplus toward gainGoalLb; "recomp": maintenance calories while lifting. */
+  bodyGoal: "gain" | "recomp";
   gainGoalLb: number;
   gainStartWeightLb: number | null;
 };
@@ -45,6 +47,7 @@ export const NutritionSettingsInput = z.object({
       }),
     )
     .max(MAX_SUPPLEMENTS, `At most ${MAX_SUPPLEMENTS} supplements`),
+  bodyGoal: z.enum(["gain", "recomp"]),
   gainGoalLb: z.number().positive(),
   gainStartWeightLb: z.number().positive().nullable(),
 });
@@ -55,6 +58,7 @@ function toSettings(r: typeof nutritionSettings.$inferSelect): NutritionSettings
     mealsPerDay: r.mealsPerDay,
     waterSource: r.waterSource,
     supplements: r.supplements,
+    bodyGoal: r.bodyGoal,
     gainGoalLb: r.gainGoalLb,
     gainStartWeightLb: r.gainStartWeightLb,
   };
