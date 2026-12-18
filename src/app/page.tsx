@@ -76,7 +76,7 @@ async function TodayContent({ searchParams }: { searchParams: SearchParams }) {
     }),
   ]);
   const score = t.recovery?.score ?? null;
-  const band = recoveryBand(score);
+  const band = recoveryBand(score, getWearable().id);
 
   // The strain target uses the day's sessions, so it comes after them.
   let target: StrainTarget | null = null;

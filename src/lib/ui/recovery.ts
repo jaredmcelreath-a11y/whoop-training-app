@@ -1,10 +1,15 @@
+import { colorRuleId } from "@/lib/engine/readiness";
+import { RULES } from "@/lib/engine/rules/catalog";
+import type { WearableId } from "@/lib/wearable/types";
+
 export type Band = "good" | "caution" | "low";
 
-/** WHOOP's recovery bands: 67+ green, 34–66 yellow, below 34 red. */
-export function recoveryBand(score: number | null): Band | null {
+/** The wearable's recovery bands (WHOOP: 67+ / 34–66 / below 34), from the color rule's params. */
+export function recoveryBand(score: number | null, w: WearableId = "whoop"): Band | null {
   if (score === null || !Number.isFinite(score)) return null;
-  if (score >= 67) return "good";
-  if (score >= 34) return "caution";
+  const { green, yellow } = RULES[colorRuleId(w)].params;
+  if (score >= green) return "good";
+  if (score >= yellow) return "caution";
   return "low";
 }
 

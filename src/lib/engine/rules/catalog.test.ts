@@ -22,6 +22,7 @@ const REQUIRED: Record<string, string[]> = {
   "intensity.distribution": ["lowShare"],
   "intensity.zones": ["z1", "z2", "z3", "z4", "z5"],
   "recovery.color": ["green", "yellow"],
+  "recovery.colorOura": ["green", "yellow"],
   "recovery.yellowScale": ["dropHighIntensity"],
   "recovery.redSwap": ["swapTo", "maxMin"],
   "recovery.hrvTrend": ["rollingDays", "baselineMinDays", "baselineMaxDays", "swcSd"],
@@ -95,6 +96,8 @@ function textNumbers(text: string): number[] {
 const TEXT_NUMBER_ALLOWLIST: Record<string, number[]> = {
   // yellow is 34–66 and red ≤33: the band edges are green − 1 and yellow − 1.
   "recovery.color": [66, 33],
+  // Same for Oura: yellow is 60–69, red ≤59.
+  "recovery.colorOura": [69, 59],
   // "Omega-3" is the nutrient's name, not a dose.
   "supplements.omega3": [3],
   // "K2" is the vitamin's form, not a number.

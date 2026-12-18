@@ -6,6 +6,7 @@ import { SESSION_COOKIE, verifySessionToken } from "@/lib/auth/session";
 export const PUBLIC_PATHS = [
   "/login",
   "/auth/whoop/callback",
+  "/auth/oura/callback",
   "/api/webhooks/whoop",
   "/api/cron/sync",
   "/api/ingest/health",

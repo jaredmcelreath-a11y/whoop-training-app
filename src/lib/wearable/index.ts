@@ -1,13 +1,13 @@
 import { appConfig } from "@/lib/app-config";
 import type { ConnectionStatus, Wearable, WearableId } from "./types";
+import { ouraWearable } from "./oura";
 import { whoopWearable } from "./whoop";
 
 export type { ConnectionStatus, FreshResult, Wearable, WearableId } from "./types";
 
 /** The deployment's wearable (WEARABLE env var; WHOOP by default). */
 export function getWearable(id: WearableId = appConfig().wearable): Wearable {
-  if (id === "whoop") return whoopWearable;
-  throw new Error("Oura is not available yet");
+  return id === "oura" ? ouraWearable : whoopWearable;
 }
 
 /** The Today banner and Settings copy for a connection that isn't working; null when connected. */

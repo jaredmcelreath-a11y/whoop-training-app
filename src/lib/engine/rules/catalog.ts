@@ -224,6 +224,15 @@ const ACSM_2026: Citation = {
   evidence: "consensus",
 };
 
+const OURA_READINESS: Citation = {
+  authors: "Oura Health Oy",
+  year: 2024,
+  title: "Readiness Score (85+ optimal, 70-84 good, under 70 pay attention)",
+  venue: "The Pulse blog, ouraring.com (accessed 2026-12-18)",
+  url: "https://ouraring.com/blog/readiness-score/",
+  evidence: "practice",
+};
+
 const WHOOP_101: Citation = {
   authors: "WHOOP, Inc.",
   year: 2026,
@@ -1137,6 +1146,17 @@ export const RULES = deepFreeze({
     evidence: "practice",
     citations: [WHOOP_101],
     caveat: "WHOOP's recovery score is a proprietary composite (HRV, resting HR, sleep, respiratory rate); its bands are not validated thresholds.",
+  }),
+
+  "recovery.colorOura": rule<ColorParams>({
+    id: "recovery.colorOura",
+    area: "recovery",
+    statement: "Oura readiness ≥70 is green, 60-69 is yellow, ≤59 is red.",
+    why: "Oura says under 70 you're not fully recovered; below 60 the app eases the day more.",
+    params: { green: 70, yellow: 60 },
+    evidence: "practice",
+    citations: [OURA_READINESS],
+    caveat: "Oura's own bands are 85+ optimal, 70-84 good and under 70 pay attention; the 60 cutoff for red is this app's choice. Readiness is a proprietary composite, not a validated threshold.",
   }),
 
   "recovery.yellowScale": rule<YellowScaleParams>({

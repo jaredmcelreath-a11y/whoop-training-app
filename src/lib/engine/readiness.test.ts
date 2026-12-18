@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { RULES } from "@/lib/engine/rules/catalog";
-import { readiness, type DayInputs } from "@/lib/engine/readiness";
+import { colorRuleId, readiness, type DayInputs } from "@/lib/engine/readiness";
 
 // Invented values only.
 const COLOR = RULES["recovery.color"].params;
@@ -45,6 +45,38 @@ describe("readiness: recovery color", () => {
     expect(readiness(day({ recoveryScore: null })).color).toBe("unknown");
     expect(readiness(day({ recoveryState: "PENDING_SCORE" })).color).toBe("unknown");
     expect(readiness(day({ recoveryState: null })).color).toBe("unknown");
+  });
+});
+
+describe("readiness: color by wearable", () => {
+  const colorFired = (d: DayInputs) => readiness(d).fired.find((f) => f.ruleId.startsWith("recovery.color"))?.ruleId;
+
+  it("WHOOP (the default) keeps 67/34 and its own rule id", () => {
+    expect(readiness(day({ recoveryScore: 67 })).color).toBe("green");
+    expect(readiness(day({ recoveryScore: 66 })).color).toBe("yellow");
+    expect(readiness(day({ recoveryScore: 33 })).color).toBe("red");
+    expect(colorFired(day({ recoveryScore: 66 }))).toBe("recovery.color");
+    expect(colorRuleId("whoop")).toBe("recovery.color");
+  });
+
+  it("Oura uses 70/60 and recovery.colorOura", () => {
+    const oura = (score: number) => day({ recoveryScore: score, wearable: "oura" });
+    expect(readiness(oura(72)).color).toBe("green");
+    expect(readiness(oura(70)).color).toBe("green");
+    expect(readiness(oura(69)).color).toBe("yellow");
+    expect(readiness(oura(65)).color).toBe("yellow");
+    expect(readiness(oura(60)).color).toBe("yellow");
+    expect(readiness(oura(59)).color).toBe("red");
+    expect(readiness(oura(55)).color).toBe("red");
+    expect(colorFired(oura(65))).toBe("recovery.colorOura");
+    expect(colorRuleId("oura")).toBe("recovery.colorOura");
+  });
+
+  it("Oura streaks use Oura's bands", () => {
+    const g = RULES["recovery.greenStreak"].params.days;
+    expect(readiness(day({ wearable: "oura", recoveryScore: 72, recentScores: Array(g).fill(70) })).greenStreak).toBe(true);
+    const l = RULES["recovery.lowStreak"].params.days;
+    expect(readiness(day({ wearable: "oura", recoveryScore: 55, recentScores: Array(l).fill(59) })).lowStreak).toBe(true);
   });
 });
 

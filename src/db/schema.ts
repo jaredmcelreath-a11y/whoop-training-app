@@ -32,11 +32,38 @@ export const whoopConnection = pgTable("whoop_connection", {
   updatedAt: ts("updated_at").notNull().defaultNow(),
 });
 
+/** The Oura connection (single row, id = 1), shaped like whoop_connection. Tokens are encrypted. */
+export const ouraConnection = pgTable("oura_connection", {
+  id: integer("id").primaryKey().default(1),
+  ouraUserId: text("oura_user_id"),
+  accessTokenEnc: text("access_token_enc").notNull(),
+  refreshTokenEnc: text("refresh_token_enc").notNull(),
+  expiresAt: ts("expires_at").notNull(),
+  scope: text("scope").notNull(),
+  status: text("status", { enum: ["connected", "needs_reconnect"] })
+    .notNull()
+    .default("connected"),
+  updatedAt: ts("updated_at").notNull().defaultNow(),
+});
+
 export const whoopRaw = pgTable(
   "whoop_raw",
   {
     resource: text("resource", {
-      enum: ["recovery", "sleep", "cycle", "workout", "body", "profile"],
+      enum: [
+        "recovery",
+        "sleep",
+        "cycle",
+        "workout",
+        "body",
+        "profile",
+        // Oura payloads (an Oura deployment stores its raw data here too; the column is plain text).
+        "oura_readiness",
+        "oura_daily_sleep",
+        "oura_sleep",
+        "oura_activity",
+        "oura_workout",
+      ],
     }).notNull(),
     id: text("id").notNull(),
     payload: jsonb("payload").notNull(),

@@ -5,6 +5,7 @@
  */
 import { RULES, type RuleId } from "@/lib/engine/rules/catalog";
 import type { PlanSettings } from "@/lib/plan/settings";
+import type { WearableId } from "@/lib/wearable/types";
 
 export type PainInput = { area: string; date: string; max: number; context: string };
 
@@ -25,6 +26,8 @@ export type DayInputs = {
   /** Pain entries from the last 90 local days (Ruling 14a; loadDayInputs passes them). */
   pain: PainInput[];
   jointStatus: PlanSettings["jointStatus"];
+  /** Whose score scale the recovery score is on; WHOOP when absent. */
+  wearable?: WearableId;
 };
 
 export type Color = "green" | "yellow" | "red" | "unknown";
@@ -50,8 +53,12 @@ export const LOG_DAILY = "Log your pain daily to clear this hold.";
 const SCORED = "SCORED";
 const AFTER_RUN = "after_run";
 
-function colorOf(score: number): Exclude<Color, "unknown"> {
-  const { green, yellow } = RULES["recovery.color"].params;
+/** The color rule for a wearable's score scale. */
+export function colorRuleId(w: WearableId = "whoop"): "recovery.color" | "recovery.colorOura" {
+  return w === "oura" ? "recovery.colorOura" : "recovery.color";
+}
+
+function colorOf(score: number, { green, yellow }: { green: number; yellow: number }): Exclude<Color, "unknown"> {
   if (score >= green) return "green";
   if (score >= yellow) return "yellow";
   return "red";
@@ -117,7 +124,8 @@ function painHolds(date: string, pain: PainInput[]): AreaHold[] {
 }
 
 export function readiness(d: DayInputs): Readiness {
-  const COLOR = RULES["recovery.color"].params;
+  const colorRule = colorRuleId(d.wearable);
+  const COLOR = RULES[colorRule].params;
   const HRV = RULES["recovery.hrvTrend"].params;
   const RHR = RULES["recovery.rhrTrend"].params;
   const LOW = RULES["recovery.lowStreak"].params;
@@ -145,10 +153,10 @@ export function readiness(d: DayInputs): Readiness {
 
   // ---- Recovery color ------------------------------------------------------------------------
   const score = d.recoveryScore !== null && d.recoveryState === SCORED ? d.recoveryScore : null;
-  const color: Color = score === null ? "unknown" : colorOf(score);
+  const color: Color = score === null ? "unknown" : colorOf(score, COLOR);
   if (color !== "green") {
     fired.push({
-      ruleId: "recovery.color",
+      ruleId: colorRule,
       inputs: { recoveryScore: d.recoveryScore, recoveryState: d.recoveryState, green: COLOR.green, yellow: COLOR.yellow, color },
     });
   }
@@ -170,7 +178,7 @@ export function readiness(d: DayInputs): Readiness {
   // Only the score streak is used: a low HRV trend lasting `days` days can't be computed from a
   // single day's inputs.
   const lastLow = d.recentScores.slice(-LOW.days);
-  const lowStreak = lastLow.length === LOW.days && lastLow.every((s) => s !== null && colorOf(s) === "red");
+  const lowStreak = lastLow.length === LOW.days && lastLow.every((s) => s !== null && colorOf(s, COLOR) === "red");
   if (lowStreak) fired.push({ ruleId: "recovery.lowStreak", inputs: { recentScores: lastLow, days: LOW.days, volumeFactor: LOW.volumeFactor } });
   if (hrvTrend === "low") {
     fired.push({ ruleId: "recovery.hrvTrend", inputs: { hrvLn7: d.hrvLn7, mean: b!.mean, sd: b!.sd, days: b!.days, swcSd: HRV.swcSd } });

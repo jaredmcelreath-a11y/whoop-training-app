@@ -18,6 +18,7 @@ import type { SeasonCalendar, WeekHistory } from "@/lib/engine/season";
 import { addDays, localDate, weekStart } from "@/lib/log/dates";
 import { SPORTS, type LinkKind } from "@/lib/log/link-whoop";
 import type { PlanSettings } from "./settings";
+import { appConfig } from "@/lib/app-config";
 
 const MS_PER_MIN = 60_000;
 const MS_PER_DAY = 86_400_000;
@@ -209,6 +210,7 @@ export async function loadDayInputs(db: Db, date: string, tz: string, settings: 
     recentScores: windowDays.map((d) => scored(d)?.score ?? null),
     pain,
     jointStatus: settings.jointStatus,
+    wearable: appConfig().wearable,
   };
 }
 

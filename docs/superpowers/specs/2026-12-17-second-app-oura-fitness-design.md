@@ -119,7 +119,7 @@ interface Wearable {
   interface, with no behavior change. It ships on its own, before any Oura code.
 - Routes that are WHOOP-named (`/api/whoop/*`, `whoop-actions.ts`, `whoop-sync.tsx`, the Today
   banner) call the active wearable. Keep the existing WHOOP URLs working (the WHOOP developer app
-  has its redirect URI registered); Oura gets its own `/api/oura/callback`.
+  has its redirect URI registered); Oura gets its own `/auth/oura/callback` (mirroring WHOOP's).
 - The connection row: add an `oura_connection` table shaped like `whoop_connection` (single row,
   encrypted tokens). Simpler than generalizing the WHOOP table and leaves his row untouched.
 - UI labels read `recoveryLabel` and `hasStrain`; with Oura, the Strain ring and strain target
@@ -238,7 +238,7 @@ a pain hold.
 
 ### 8. Setup for the second deployment (owner does these steps)
 
-1. She creates an Oura API application; redirect URI = `https://<her-app>/api/oura/callback`.
+1. She creates an Oura API application; redirect URI = `https://<her-app>/auth/oura/callback`.
 2. Owner creates a Neon database and a Vercel project from the same repo, branch `main`.
 3. Owner sets env vars: `WEARABLE=oura`, `APP_NAME`, `APP_ACCENT`, `OURA_*`, a new
    `APP_PASSWORD_HASH`, `SESSION_SECRET`, `TOKEN_ENC_KEY`, `CRON_SECRET`, `INGEST_TOKEN`,

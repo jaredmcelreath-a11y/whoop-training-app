@@ -14,8 +14,20 @@ describe("getWearable", () => {
     ]);
   });
 
-  it("refuses oura until it exists", () => {
-    expect(() => getWearable("oura")).toThrowError(/Oura is not available yet/);
+  it("has Oura with its own labels and copy", () => {
+    const w = getWearable("oura");
+    expect([w.id, w.label, w.recoveryLabel, w.hasStrain, w.syncKey, w.connectPath]).toEqual([
+      "oura",
+      "Oura",
+      "Readiness",
+      false,
+      "oura",
+      "/api/oura/connect",
+    ]);
+    expect(connectCopy(w, "none")).toEqual({
+      message: "Connect Oura to see your readiness, sleep and activity.",
+      button: "Connect Oura",
+    });
   });
 
   it("keeps today's banner copy for WHOOP", () => {

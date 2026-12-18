@@ -67,3 +67,12 @@ export function whoopEnv(env: Env = getEnv()): { WHOOP_CLIENT_ID: string; WHOOP_
   }
   return { WHOOP_CLIENT_ID, WHOOP_CLIENT_SECRET, WHOOP_REDIRECT_URI };
 }
+
+/** The Oura client vars, as strings; throws if this deployment is not on Oura. */
+export function ouraEnv(env: Env = getEnv()): { OURA_CLIENT_ID: string; OURA_CLIENT_SECRET: string; OURA_REDIRECT_URI: string } {
+  const { OURA_CLIENT_ID, OURA_CLIENT_SECRET, OURA_REDIRECT_URI } = env;
+  if (!OURA_CLIENT_ID || !OURA_CLIENT_SECRET || !OURA_REDIRECT_URI) {
+    throw new Error("Oura is not configured for this deployment (WEARABLE is not oura)");
+  }
+  return { OURA_CLIENT_ID, OURA_CLIENT_SECRET, OURA_REDIRECT_URI };
+}

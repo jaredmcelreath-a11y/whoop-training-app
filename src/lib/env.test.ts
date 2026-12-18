@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from "vitest";
-import { parseEnv, getEnv, resetEnvCache } from "@/lib/env";
+import { parseEnv, getEnv, ouraEnv, resetEnvCache } from "@/lib/env";
 
 const valid = {
   WHOOP_CLIENT_ID: "id",
@@ -76,6 +76,11 @@ describe("env", () => {
       expect(() => parseEnv({ ...noWhoop, WEARABLE: "oura" })).toThrowError(
         /OURA_CLIENT_ID[\s\S]*OURA_CLIENT_SECRET[\s\S]*OURA_REDIRECT_URI/,
       );
+    });
+
+    it("ouraEnv returns the Oura vars on an Oura deployment and refuses elsewhere", () => {
+      expect(ouraEnv(parseEnv({ ...noWhoop, WEARABLE: "oura", ...oura }))).toEqual(oura);
+      expect(() => ouraEnv(parseEnv(valid))).toThrowError(/Oura is not configured/);
     });
 
     it("with WEARABLE unset or whoop, still needs the WHOOP vars", () => {

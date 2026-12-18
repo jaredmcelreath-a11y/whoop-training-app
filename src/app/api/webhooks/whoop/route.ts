@@ -3,6 +3,7 @@ import { z } from "zod";
 import { getDb } from "@/db/client";
 import { whoopEnv } from "@/lib/env";
 import { processEvent, recordEvent, verifyWebhookRequest } from "@/lib/whoop/webhook";
+import { appConfig } from "@/lib/app-config";
 
 /**
  * PUBLIC route (listed in the proxy's PUBLIC_PATHS). The HMAC signature is its
@@ -15,7 +16,11 @@ const eventSchema = z.object({
   trace_id: z.string().min(1),
 });
 
+/** WHOOP routes exist only on a WHOOP deployment; elsewhere they are not found. */
+const offWhoop = () => appConfig().wearable !== "whoop";
+
 export async function POST(req: Request) {
+  if (offWhoop()) return new NextResponse("Not found", { status: 404 });
   const rawBody = await req.text();
   const timestamp = req.headers.get("X-WHOOP-Signature-Timestamp") ?? "";
   const signature = req.headers.get("X-WHOOP-Signature") ?? "";
