@@ -4,7 +4,8 @@ import { AppPage } from "@/components/ui/app-page";
 import { redirect } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
 import { requireSession } from "@/lib/auth/session";
-import { inlineParts, parseGuide } from "@/lib/nutrition/guide-render";
+import { guideFor, inlineParts, parseGuide } from "@/lib/nutrition/guide-render";
+import { appConfig } from "@/lib/app-config";
 import { GUIDE_MD } from "@/lib/nutrition/shortcut-guide";
 import styles from "../nutrition.module.css";
 import { PageSkeleton } from "@/components/ui/ui";
@@ -36,7 +37,7 @@ function Inline({ text }: { text: string }): ReactNode {
 
 async function Guide() {
   if (!(await requireSession())) redirect("/login");
-  const blocks = parseGuide(GUIDE_MD);
+  const blocks = parseGuide(guideFor(GUIDE_MD, appConfig().foodApp));
   return (
     <article className={styles.guideDoc}>
       {blocks.map((b, i) => {

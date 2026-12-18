@@ -159,7 +159,7 @@ function raceChecks(
   }
 }
 
-function firstMondayOnOrAfter(d: string): string {
+export function firstMondayOnOrAfter(d: string): string {
   const dowIdx = (new Date(`${d}T00:00:00Z`).getUTCDay() + 6) % DAYS_PER_WEEK;
   return dowIdx === 0 ? d : addDays(d, DAYS_PER_WEEK - dowIdx);
 }

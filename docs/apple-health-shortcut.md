@@ -40,6 +40,17 @@ The app accepts a POST to `<app URL>/api/ingest/health` with a JSON body like th
 4. Log a test item (for example a glass of water), then open the Health app, Browse, Nutrition, and confirm the entry
    appears under the source Cronometer.
 
+## Part 1: Set up MyFitnessPal
+
+1. Open MyFitnessPal and find its Apple Health connection (under More, then Settings or Apps & Devices, depending on
+   the version; check the wording on the phone).
+2. Allow MyFitnessPal to write nutrition to Apple Health, and water if it offers it. Allow each nutrient type you want
+   in the table below when iOS asks. If water is not offered, use this app's +16 oz taps instead.
+3. Ignore MyFitnessPal's calorie goal and any exercise calories it adds. This app is the source of your targets;
+   MyFitnessPal is only the food diary.
+4. Log a test item, then open the Health app, Browse, Nutrition, and confirm the entry appears under the source
+   MyFitnessPal.
+
 ## Part 2: The nutrient list
 
 You will build one "block" of three actions per row. `Health type` is the best-known name in the Health app; the

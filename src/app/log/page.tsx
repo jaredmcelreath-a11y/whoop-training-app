@@ -21,6 +21,7 @@ import { dismissWorkoutAction } from "./actions";
 import styles from "./log.module.css";
 import { visibility } from "@/lib/ui/visibility";
 import { getWearable } from "@/lib/wearable";
+import { getPlanSettings } from "@/lib/plan/settings";
 
 const SECTIONS: { href: string; label: string; icon: IconName }[] = [
   { href: "/log/strength", label: "Strength", icon: "lift" },
@@ -56,7 +57,7 @@ async function LogContent() {
   const whoopWeekly = visibility("triathlon", wearable).whoopWeekly;
   // Independent reads load together. Today's adapted sessions are the same list Today shows (a
   // hold or swap drops the lift).
-  const [week, weight, needDetails, hub, day] = await Promise.all([
+  const [week, weight, needDetails, hub, day, plan] = await Promise.all([
     whoopWeekly ? getWeekly(db, today) : Promise.resolve(null),
     getWeightTrend(db, now, tz),
     unlinkedWhoopCardio(db, now),
@@ -65,7 +66,10 @@ async function LogContent() {
       console.error("getDayPlan failed:", err);
       return null;
     }),
+    getPlanSettings(db, now, tz),
   ]);
+  // A fitness plan has no swims, rides or runs to log: its cardio is walks and the Stairmaster.
+  const cardioLabel = visibility(plan.planKind, wearable).raceSettings ? null : "Cardio";
   const weighedToday = weight.latest?.date === today ? weight.latest : null;
   const weekOpen = weeklyBoxOpen(week ? { updatedLocalDate: localDate(week.updatedAt, tz) } : null, today);
   const planned = day ? pickTodayLift(day.sessions.map((x) => ({ ...x, status: x.completedRef !== null ? "done" : x.status }))) : null;
@@ -100,7 +104,7 @@ async function LogContent() {
         {SECTIONS.map((s) => (
           <Link key={s.href} href={s.href} className={styles.tile}>
             <Icon name={s.icon} size={22} />
-            <span>{s.label}</span>
+            <span>{s.href === "/log/cardio" && cardioLabel ? cardioLabel : s.label}</span>
           </Link>
         ))}
       </nav>

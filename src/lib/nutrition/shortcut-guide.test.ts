@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { GUIDE_MD } from "./shortcut-guide";
-import { parseGuide } from "./guide-render";
+import { guideFor, parseGuide } from "./guide-render";
 
 describe("shortcut guide", () => {
   it("bundled constant equals docs/apple-health-shortcut.md", () => {
@@ -28,5 +28,26 @@ describe("parseGuide", () => {
     expect(blocks.some((b) => b.type === "table")).toBe(true);
     expect(blocks.some((b) => b.type === "code")).toBe(true);
     expect(blocks.filter((b) => b.type === "heading").length).toBeGreaterThan(5);
+  });
+});
+
+describe("guideFor", () => {
+  const doc = readFileSync(path.join(process.cwd(), "docs", "apple-health-shortcut.md"), "utf8");
+
+  it("the owner's guide is today's guide: Cronometer's Part 1 only", () => {
+    const g = guideFor(GUIDE_MD, "cronometer");
+    expect(g).toContain("## Part 1: Set up Cronometer");
+    expect(g).not.toContain("MyFitnessPal");
+    // Only the MyFitnessPal section is removed; everything else is the doc as written.
+    const start = doc.indexOf("## Part 1: Set up MyFitnessPal");
+    const end = doc.indexOf("\n## ", start + 1) + 1;
+    expect(g).toBe(doc.slice(0, start) + doc.slice(end));
+  });
+
+  it("her guide names MyFitnessPal throughout", () => {
+    const g = guideFor(GUIDE_MD, "myfitnesspal");
+    expect(g).toContain("## Part 1: Set up MyFitnessPal");
+    expect(g).not.toContain("Cronometer");
+    expect(g).toContain("## Part 2: The nutrient list");
   });
 });

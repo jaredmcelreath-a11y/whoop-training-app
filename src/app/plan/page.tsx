@@ -190,7 +190,11 @@ async function WeekContent({ searchParams }: { searchParams: SearchParams }) {
       ) : null}
 
       {days.every((d) => d.sessions.length === 0) ? (
-        <p className={styles.emptyWeek}>No sessions planned this week. It may be outside the season, or in the past.</p>
+        <p className={styles.emptyWeek}>
+          {fitness && ws < weekStart(settings.seasonStart)
+            ? `No sessions planned this week. Your plan starts ${dayHeading(settings.seasonStart)}.`
+            : "No sessions planned this week. It may be outside the season, or in the past."}
+        </p>
       ) : null}
 
       {days.map((d) => {

@@ -7,6 +7,7 @@ import { Icon } from "@/components/icon";
 import { Cap, Card, Meter } from "@/components/ui/ui";
 import styles from "./today.module.css";
 import { WaterButton } from "./water-button";
+import { appConfig, foodAppLabel } from "@/lib/app-config";
 
 /** "Today's fuel": calories, protein, carbs and water against target. Never breaks the page. */
 export async function TodayFuel({
@@ -63,7 +64,7 @@ export async function TodayFuel({
       {past || waterSource === "cronometer" ? null : <WaterButton />}
       {/* One quiet footer line, not a stack of notes. */}
       <p className={styles.small}>
-        {[waterSource === "cronometer" ? "Water from Cronometer" : null, syncedLabel(n.lastSyncedAt, tz), note].filter(Boolean).join(" · ")}
+        {[waterSource === "cronometer" ? `Water from ${foodAppLabel(appConfig().foodApp)}` : null, syncedLabel(n.lastSyncedAt, tz), note].filter(Boolean).join(" · ")}
       </p>
       {needs.length ? (
         <ul className={styles.needs}>

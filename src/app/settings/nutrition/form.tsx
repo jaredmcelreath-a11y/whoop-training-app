@@ -8,16 +8,17 @@ import type { NutritionSettings } from "@/lib/nutrition/settings";
 import { saveNutritionSettings, type NutritionSettingsState } from "./actions";
 import styles from "./nutrition.module.css";
 
-const WATER_OPTIONS: { value: NutritionSettings["waterSource"]; label: string; text: string }[] = [
+/** The water-source choices; `foodLabel` names the food app ("Cronometer", "MyFitnessPal"). */
+export const waterOptions = (foodLabel: string): { value: NutritionSettings["waterSource"]; label: string; text: string }[] => [
   {
     value: "app",
     label: "Count water from this app",
-    text: "Use the +16 oz taps here. Water Cronometer writes to Apple Health is ignored.",
+    text: `Use the +16 oz taps here. Water ${foodLabel} writes to Apple Health is ignored.`,
   },
   {
     value: "cronometer",
-    label: "Count water from Cronometer",
-    text: "Use the water you log in Cronometer. Taps in this app are ignored.",
+    label: `Count water from ${foodLabel}`,
+    text: `Use the water you log in ${foodLabel}. Taps in this app are ignored.`,
   },
   {
     value: "both",
@@ -47,23 +48,33 @@ const goalOptions = (losePct: number): { value: NutritionSettings["bodyGoal"]; l
 let nextRowId = 0;
 type Row = { id: number; name: string; timing: NutritionSettings["supplements"][number]["timing"]; amount: string };
 
-/** `losePct`: nutrition.loseRate's weekly rate, passed from the server page. */
-export function NutritionSettingsForm({ settings, losePct }: { settings: NutritionSettings; losePct: number }) {
+/** `losePct`: nutrition.loseRate's weekly rate, passed from the server page. `foodLabel`: the food app's name. */
+export function NutritionSettingsForm({
+  settings,
+  losePct,
+  foodLabel = "Cronometer",
+}: {
+  settings: NutritionSettings;
+  losePct: number;
+  foodLabel?: string;
+}) {
   const [state, action, pending] = useActionState<NutritionSettingsState, FormData>(saveNutritionSettings, {});
   return (
-    <FormBody key={state.savedAt ?? 0} settings={settings} losePct={losePct} state={state} pending={pending} action={action} />
+    <FormBody key={state.savedAt ?? 0} settings={settings} losePct={losePct} foodLabel={foodLabel} state={state} pending={pending} action={action} />
   );
 }
 
 function FormBody({
   settings,
   losePct,
+  foodLabel,
   state,
   pending,
   action,
 }: {
   settings: NutritionSettings;
   losePct: number;
+  foodLabel: string;
   state: NutritionSettingsState;
   pending: boolean;
   action: (fd: FormData) => void;
@@ -115,10 +126,10 @@ function FormBody({
       <fieldset className={styles.card}>
         <legend className={styles.cardTitle}>Water Source</legend>
         <p className={styles.text}>
-          If you log water in Cronometer and also tap the +16 oz button here, the same drink would be counted twice.
+          If you log water in {foodLabel} and also tap the +16 oz button here, the same drink would be counted twice.
           Pick one source to avoid that.
         </p>
-        {WATER_OPTIONS.map((o) => (
+        {waterOptions(foodLabel).map((o) => (
           <label key={o.value} className={styles.radio}>
             <input type="radio" name="waterSource" value={o.value} defaultChecked={settings.waterSource === o.value} />
             <span className={styles.radioLabel}>{o.label}</span>

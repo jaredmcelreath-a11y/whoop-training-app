@@ -6,7 +6,7 @@ import { revealIngestToken } from "./actions";
 import styles from "./nutrition.module.css";
 
 /** `url`: the full ingest URL built from the request host (ingestUrl). */
-export function IngestSection({ masked, url }: { masked: string; url: string }) {
+export function IngestSection({ masked, url, foodLabel = "Cronometer" }: { masked: string; url: string; foodLabel?: string }) {
   const [token, setToken] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -45,7 +45,7 @@ export function IngestSection({ masked, url }: { masked: string; url: string }) 
     <section className={styles.card}>
       <h2 className={styles.cardTitle}>Apple Health Ingest</h2>
       <p className={styles.text}>
-        Your iPhone Shortcut posts Cronometer&apos;s Apple Health totals to this address:
+        Your iPhone Shortcut posts {foodLabel}&apos;s Apple Health totals to this address:
       </p>
       <code className={styles.code}>POST {url}</code>
       <p className={styles.label}>Token (Sent as Authorization: Bearer)</p>

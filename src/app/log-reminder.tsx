@@ -3,6 +3,7 @@ import { Cap, Card } from "@/components/ui/ui";
 import type { Db } from "@/db/client";
 import { missingLogs } from "@/lib/log/log-status";
 import styles from "./today.module.css";
+import { appConfig, foodAppLabel } from "@/lib/app-config";
 
 /**
  * "Still to Log Today": today's weigh-in and food until both are in. The burn estimate only
@@ -34,7 +35,7 @@ export async function LogReminder({ db, date }: { db: Db; date: string }) {
           <li>
             <Link href="/settings/nutrition/shortcut" className={styles.todoLink}>
               <span>Food</span>
-              <span className={styles.todoHint}>Log in Cronometer; it syncs from Apple Health ›</span>
+              <span className={styles.todoHint}>Log in {foodAppLabel(appConfig().foodApp)}; it syncs from Apple Health ›</span>
             </Link>
           </li>
         ) : null}

@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { appConfig } from "./app-config";
+import { appConfig, foodAppLabel } from "./app-config";
 
 describe("appConfig", () => {
   it("defaults to WHOOP, Seventy3 and no accent override", () => {
-    expect(appConfig({})).toEqual({ wearable: "whoop", name: "Seventy3", accent: null });
+    expect(appConfig({})).toEqual({ wearable: "whoop", name: "Seventy3", accent: null, foodApp: "cronometer" });
   });
 
   it("reads oura, a name and a hex accent", () => {
@@ -11,6 +11,7 @@ describe("appConfig", () => {
       wearable: "oura",
       name: "Daily",
       accent: "#ff88aa",
+      foodApp: "cronometer",
     });
   });
 
@@ -28,5 +29,21 @@ describe("appConfig", () => {
   it("rejects an empty or over-30-character name", () => {
     expect(() => appConfig({ APP_NAME: "" })).toThrowError(/APP_NAME/);
     expect(() => appConfig({ APP_NAME: "x".repeat(31) })).toThrowError(/APP_NAME/);
+  });
+});
+
+describe("food app", () => {
+  it("defaults to Cronometer", () => {
+    expect(appConfig({}).foodApp).toBe("cronometer");
+    expect(foodAppLabel("cronometer")).toBe("Cronometer");
+  });
+
+  it("reads MyFitnessPal", () => {
+    expect(appConfig({ FOOD_APP: "myfitnesspal" }).foodApp).toBe("myfitnesspal");
+    expect(foodAppLabel("myfitnesspal")).toBe("MyFitnessPal");
+  });
+
+  it("a typo fails with the variable's name", () => {
+    expect(() => appConfig({ FOOD_APP: "mfp" })).toThrowError(/FOOD_APP/);
   });
 });

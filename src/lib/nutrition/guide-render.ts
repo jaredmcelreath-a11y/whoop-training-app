@@ -72,3 +72,15 @@ export function inlineParts(text: string): { kind: "text" | "code" | "bold"; tex
   }
   return parts;
 }
+
+/**
+ * The guide for this deployment's food app: only its own "Part 1: Set up …" section, and for
+ * MyFitnessPal its name in place of Cronometer's everywhere else. Cronometer's is the doc as is,
+ * minus the MyFitnessPal section.
+ */
+export function guideFor(md: string, foodApp: "cronometer" | "myfitnesspal"): string {
+  const other = foodApp === "myfitnesspal" ? "Cronometer" : "MyFitnessPal";
+  const start = md.indexOf(`## Part 1: Set up ${other}`);
+  const out = start < 0 ? md : md.slice(0, start) + md.slice(md.indexOf("\n## ", start + 1) + 1);
+  return foodApp === "myfitnesspal" ? out.replaceAll("Cronometer", "MyFitnessPal") : out;
+}
