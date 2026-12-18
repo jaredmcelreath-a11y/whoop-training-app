@@ -8,8 +8,10 @@ Placeholders: `<her-app>` is her app's Vercel address, for example `her-name.ver
 
 ## 1. Her Oura API application (she does this, or you on her account)
 
-1. Sign in at https://cloud.ouraring.com with **her** Oura account, then open the API
-   applications page (`https://cloud.ouraring.com/oauth/applications`).
+1. Sign in to the Oura Developer Portal with **her** Oura account and open Applications:
+   `https://developer.ouraring.com/applications`. (The old `cloud.ouraring.com` pages now show
+   "Oura on the Web has been retired"; sign-in for apps still goes through Oura's usual
+   authorize page.)
 2. Create an application. Redirect URI: `https://<her-app>/auth/oura/callback`.
    Scopes: `daily`, `heartrate`, `workout`, `personal`.
 3. Keep the page open: the client id and secret go straight into Vercel in step 3. She never
