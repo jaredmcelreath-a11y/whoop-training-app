@@ -16,6 +16,13 @@ import {
   workouts,
 } from "@/db/schema";
 
+// Her deployment's wearable, switchable per test (the app reads it from the env).
+const deploy = vi.hoisted(() => ({ wearable: "whoop" as "whoop" | "oura" }));
+vi.mock("@/lib/app-config", async (orig) => {
+  const real = await orig<typeof import("@/lib/app-config")>();
+  return { ...real, appConfig: (source?: Record<string, string | undefined>) => ({ ...real.appConfig(source), wearable: deploy.wearable }) };
+});
+
 vi.mock("@/lib/engine/season", async (orig) => {
   const real = await orig<typeof import("@/lib/engine/season")>();
   return { ...real, seasonCalendar: vi.fn(real.seasonCalendar) };
@@ -49,6 +56,7 @@ beforeEach(async () => {
   await getNutritionSettings(db);
   await updateNutritionSettings(db, { bodyGoal: "lose", refProfile: "female_31_50" });
   vi.mocked(seasonCalendar).mockClear();
+  deploy.wearable = "whoop";
 });
 
 /** Burn estimate 2400 for her week, 150 lb the week before, and a scan (100 lb lean). */
@@ -109,5 +117,15 @@ describe("lose without a body scan", () => {
     const n = await getDayNutrition(db, MON, NOW, TZ);
     expect(n.needs).toContain(NEED.scan);
     expect(n.needs).not.toContain(NEED.loseScan);
+  });
+});
+
+describe("no burn estimate on Oura", () => {
+  it("asks for Oura days, not WHOOP days", async () => {
+    deploy.wearable = "oura";
+    const n = await getDayNutrition(db, MON, NOW, TZ);
+    expect(n.needs).toContain(NEED.burnOura);
+    expect(n.needs).not.toContain(NEED.burn);
+    expect(NEED.burnOura).toMatch(/days of Oura data/);
   });
 });

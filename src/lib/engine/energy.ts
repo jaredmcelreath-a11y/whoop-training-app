@@ -42,6 +42,8 @@ export type InitialTdeeInput = {
   heightCm: number | null;
   ageYears: number | null;
   sex: "male" | "female" | null;
+  /** The wearable the daily kcal came from, for the reason text. Default "WHOOP". */
+  sourceLabel?: string;
 };
 
 export type InitialTdeeResult = {
@@ -67,12 +69,13 @@ export function initialTdee(i: InitialTdeeInput): InitialTdeeResult {
     reasons: [{ ruleId: id, text }],
   });
 
+  const src = i.sourceLabel ?? "WHOOP";
   const recent = i.whoopKcalDaily.slice(-p.whoopWindowDays).filter(isPos);
   if (recent.length >= p.whoopDaysMin) {
     const tdee = r0(mean(recent));
-    return out(tdee, "whoop", `WHOOP average daily burn over ${recent.length} days of the last ${p.whoopWindowDays}: ${tdee} kcal.`);
+    return out(tdee, "whoop", `${src} average daily burn over ${recent.length} days of the last ${p.whoopWindowDays}: ${tdee} kcal.`);
   }
-  const short = `${recent.length} WHOOP days (fewer than ${p.whoopDaysMin})`;
+  const short = `${recent.length} ${src} days (fewer than ${p.whoopDaysMin})`;
   if (isPos(i.bmrKcal)) {
     const tdee = r0(i.bmrKcal * f);
     return out(tdee, "bmr", `${short}, so scan BMR ${r0(i.bmrKcal)} kcal × ${f} activity factor = ${tdee} kcal.`);
@@ -301,6 +304,8 @@ export function plannedExerciseKcal(
   sessions: readonly PlannedSessionLite[],
   weightKg: number,
   history?: Partial<Record<ExerciseKind, number>>,
+  /** The wearable the kcal/min history came from, for the reason text. */
+  sourceLabel = "WHOOP",
 ): { kcal: number; ruleIds: RuleId[]; reasons: Reason[] } {
   if (!isPos(weightKg)) throw new RangeError(`weightKg must be positive: ${weightKg}`);
   const id = "nutrition.exerciseKcal" as const;
@@ -313,7 +318,7 @@ export function plannedExerciseKcal(
     if (isPos(hist)) {
       const k = s.durationMin * hist;
       kcal += k;
-      parts.push(`${s.kind} ${s.durationMin} min × ${hist.toFixed(1)} kcal/min (WHOOP) = ${r0(k)}`);
+      parts.push(`${s.kind} ${s.durationMin} min × ${hist.toFixed(1)} kcal/min (${sourceLabel}) = ${r0(k)}`);
     } else {
       const met = p.defaultMet[s.kind];
       const k = met * p.kcalPerMetKgHour * weightKg * (s.durationMin / MIN_PER_HOUR);

@@ -19,6 +19,7 @@ import { deleteCardioAction } from "./actions";
 import { CardioForm, DeleteCardioButton } from "./cardio-form";
 import styles from "./cardio.module.css";
 import { PageSkeleton } from "@/components/ui/ui";
+import { getWearable } from "@/lib/wearable";
 
 /** Static shell; the form's default time and the recent list stream in. */
 export default function CardioPage({ searchParams }: { searchParams: Promise<{ kind?: string | string[]; whoop?: string | string[] }> }) {
@@ -86,7 +87,7 @@ async function CardioContent({ searchParams }: { searchParams: Promise<{ kind?: 
                       <span className={styles.itemText}>
                         <span className={styles.itemTitle}>{title}</span>
                         <span className={styles.itemStats}>{stats}</span>
-                        {e.whoop ? <span className={styles.itemWhoop}>{formatWhoop(e.whoop)}</span> : null}
+                        {e.whoop ? <span className={styles.itemWhoop}>{formatWhoop(e.whoop, getWearable().label)}</span> : null}
                       </span>
                       <form action={deleteCardioAction.bind(null, e.id)} className={styles.itemForm}>
                         <DeleteCardioButton label={`${shortDate(e.localDate)} ${text}`} />

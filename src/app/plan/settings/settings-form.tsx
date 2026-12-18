@@ -8,17 +8,20 @@ import { formatClock, JOINT_OPTIONS, poolDisplay, WEEKDAYS } from "@/lib/plan/vi
 import styles from "../plan.module.css";
 import { savePlanSettings, type PlanSettingsState } from "./actions";
 
-export function PlanSettingsForm({ settings }: { settings: PlanSettings }) {
+/** `raceSettings` false (a fitness plan) leaves out the race-only fields; saving keeps their stored values. */
+export function PlanSettingsForm({ settings, raceSettings = true }: { settings: PlanSettings; raceSettings?: boolean }) {
   const [state, action, pending] = useActionState<PlanSettingsState, FormData>(savePlanSettings, {});
   const pool = poolDisplay(settings.poolLengthM, settings.poolUnit);
   const [w1, w2] = settings.windows;
 
   return (
     <form key={state.savedAt ?? 0} action={action} onSubmit={keepInputOnSubmit(action)} className={styles.form}>
-      <label className={styles.field}>
-        <span className={styles.label}>Race Date</span>
-        <input type="date" name="raceDate" required defaultValue={settings.raceDate} className={styles.input} />
-      </label>
+      {raceSettings ? (
+        <label className={styles.field}>
+          <span className={styles.label}>Race Date</span>
+          <input type="date" name="raceDate" required defaultValue={settings.raceDate} className={styles.input} />
+        </label>
+      ) : null}
 
       <label className={styles.field}>
         <span className={styles.label}>Wake Time</span>
@@ -42,8 +45,12 @@ export function PlanSettingsForm({ settings }: { settings: PlanSettings }) {
         </div>
       </fieldset>
 
-      <DaySelect name="longRideDow" label="Long ride day" value={settings.longRideDow} />
-      <DaySelect name="longRunDow" label="Long run day" value={settings.longRunDow} />
+      {raceSettings ? (
+        <>
+          <DaySelect name="longRideDow" label="Long ride day" value={settings.longRideDow} />
+          <DaySelect name="longRunDow" label="Long run day" value={settings.longRunDow} />
+        </>
+      ) : null}
       <DaySelect name="restDow" label="Rest day" value={settings.restDow} />
       <DaySelect name="secondRestDow" label="Second rest day" value={settings.secondRestDow} none="None" />
 
@@ -59,25 +66,27 @@ export function PlanSettingsForm({ settings }: { settings: PlanSettings }) {
         <p className={styles.disclaimer}>Not medical advice — follow your doctor&apos;s guidance.</p>
       </fieldset>
 
-      <fieldset className={styles.field}>
-        <legend className={styles.label}>Pool Length</legend>
-        <div className={styles.row}>
-          <input
-            type="text"
-            inputMode="decimal"
-            name="poolLength"
-            aria-label="Pool length"
-            required
-            defaultValue={pool.value}
-            className={styles.input}
-          />
-          <select name="poolUnit" aria-label="Pool length unit" defaultValue={pool.unit} className={styles.select}>
-            <option value="yd">Yards</option>
-            <option value="m">Meters</option>
-            <option value="ft">Feet</option>
-          </select>
-        </div>
-      </fieldset>
+      {raceSettings ? (
+        <fieldset className={styles.field}>
+          <legend className={styles.label}>Pool Length</legend>
+          <div className={styles.row}>
+            <input
+              type="text"
+              inputMode="decimal"
+              name="poolLength"
+              aria-label="Pool length"
+              required
+              defaultValue={pool.value}
+              className={styles.input}
+            />
+            <select name="poolUnit" aria-label="Pool length unit" defaultValue={pool.unit} className={styles.select}>
+              <option value="yd">Yards</option>
+              <option value="m">Meters</option>
+              <option value="ft">Feet</option>
+            </select>
+          </div>
+        </fieldset>
+      ) : null}
 
       <label className={styles.field}>
         <span className={styles.label}>Pain Side</span>
@@ -94,27 +103,31 @@ export function PlanSettingsForm({ settings }: { settings: PlanSettings }) {
         <legend className={styles.label}>Pain Monitoring</legend>
         <label className={styles.checkRow}>
           <input type="checkbox" name="painMonitoring" defaultChecked={settings.painMonitoring} />
-          <span>Adjust Runs for Pain</span>
+          <span>{raceSettings ? "Adjust Runs for Pain" : "Adjust Training for Pain"}</span>
         </label>
         <p className={styles.disclaimer}>
-          On: pain above 3/10 swaps runs for easy rides until it settles. Off: pain you log is kept but changes nothing, and runs skip the pain question.
+          {raceSettings
+            ? "On: pain above 3/10 swaps runs for easy rides until it settles. Off: pain you log is kept but changes nothing, and runs skip the pain question."
+            : "On: pain above 3/10 removes jumps and makes Pilates optional until it settles. Off: pain you log is kept but changes nothing."}
         </p>
       </fieldset>
 
-      <fieldset className={styles.field}>
-        <legend className={styles.label}>Half Marathon</legend>
-        <label className={styles.field}>
-          <span className={styles.label}>Date</span>
-          <input type="date" name="runRaceDate" defaultValue={settings.runRaceDate ?? ""} className={styles.input} />
-        </label>
-        <label className={styles.field}>
-          <span className={styles.label}>Goal Pace (per mile)</span>
-          <input name="runRaceGoal" placeholder="9:30" autoComplete="off" defaultValue={formatClock(settings.runRaceGoalSecPerMi, "pace")} className={styles.input} />
-        </label>
-        <p className={styles.disclaimer}>
-          The weeks before it focus on running: 3 runs a week, a growing long run, a weekly quality run, a 5K time trial and a taper. Swims and rides drop to maintenance. Blank for none.
-        </p>
-      </fieldset>
+      {raceSettings ? (
+        <fieldset className={styles.field}>
+          <legend className={styles.label}>Half Marathon</legend>
+          <label className={styles.field}>
+            <span className={styles.label}>Date</span>
+            <input type="date" name="runRaceDate" defaultValue={settings.runRaceDate ?? ""} className={styles.input} />
+          </label>
+          <label className={styles.field}>
+            <span className={styles.label}>Goal Pace (per mile)</span>
+            <input name="runRaceGoal" placeholder="9:30" autoComplete="off" defaultValue={formatClock(settings.runRaceGoalSecPerMi, "pace")} className={styles.input} />
+          </label>
+          <p className={styles.disclaimer}>
+            The weeks before it focus on running: 3 runs a week, a growing long run, a weekly quality run, a 5K time trial and a taper. Swims and rides drop to maintenance. Blank for none.
+          </p>
+        </fieldset>
+      ) : null}
 
       <label className={styles.field}>
         <span className={styles.label}>Lift Charts From</span>
@@ -124,32 +137,34 @@ export function PlanSettingsForm({ settings }: { settings: PlanSettings }) {
         </span>
       </label>
 
-      <fieldset className={styles.field}>
-        <legend className={styles.label}>Race Projection</legend>
-        <label className={styles.field}>
-          <span className={styles.label}>Starting Swim Pace (per 100 yd)</span>
-          <input name="startSwim" placeholder="2:00" autoComplete="off" defaultValue={formatClock(settings.startSwimSecPer100Yd, "pace")} className={styles.input} />
-        </label>
-        <label className={styles.field}>
-          <span className={styles.label}>Starting Long-Run Pace (per mile)</span>
-          <input name="startRun" placeholder="11:00" autoComplete="off" defaultValue={formatClock(settings.startRunSecPerMi, "pace")} className={styles.input} />
-        </label>
-        <label className={styles.field}>
-          <span className={styles.label}>Starting Bike Speed (mph)</span>
-          <input name="startBike" inputMode="decimal" placeholder="16" autoComplete="off" defaultValue={settings.startBikeMph ?? ""} className={styles.input} />
-        </label>
-        <label className={styles.field}>
-          <span className={styles.label}>Race Goal (h:mm)</span>
-          <input name="goal" placeholder="6:00" autoComplete="off" defaultValue={formatClock(settings.goalSec, "goal")} className={styles.input} />
-        </label>
-        <label className={styles.checkRow}>
-          <input type="checkbox" name="raceWetsuit" defaultChecked={settings.raceWetsuit} />
-          <span>Wetsuit for the Race Swim</span>
-        </label>
-        <span className={styles.disclaimer}>
-          Starting paces are used until each leg has enough logged workouts. Leave a pace blank to use a first-timer estimate. A wetsuit makes the projected swim 5% faster; leave it off if race water is usually too warm for one.
-        </span>
-      </fieldset>
+      {raceSettings ? (
+        <fieldset className={styles.field}>
+          <legend className={styles.label}>Race Projection</legend>
+          <label className={styles.field}>
+            <span className={styles.label}>Starting Swim Pace (per 100 yd)</span>
+            <input name="startSwim" placeholder="2:00" autoComplete="off" defaultValue={formatClock(settings.startSwimSecPer100Yd, "pace")} className={styles.input} />
+          </label>
+          <label className={styles.field}>
+            <span className={styles.label}>Starting Long-Run Pace (per mile)</span>
+            <input name="startRun" placeholder="11:00" autoComplete="off" defaultValue={formatClock(settings.startRunSecPerMi, "pace")} className={styles.input} />
+          </label>
+          <label className={styles.field}>
+            <span className={styles.label}>Starting Bike Speed (mph)</span>
+            <input name="startBike" inputMode="decimal" placeholder="16" autoComplete="off" defaultValue={settings.startBikeMph ?? ""} className={styles.input} />
+          </label>
+          <label className={styles.field}>
+            <span className={styles.label}>Race Goal (h:mm)</span>
+            <input name="goal" placeholder="6:00" autoComplete="off" defaultValue={formatClock(settings.goalSec, "goal")} className={styles.input} />
+          </label>
+          <label className={styles.checkRow}>
+            <input type="checkbox" name="raceWetsuit" defaultChecked={settings.raceWetsuit} />
+            <span>Wetsuit for the Race Swim</span>
+          </label>
+          <span className={styles.disclaimer}>
+            Starting paces are used until each leg has enough logged workouts. Leave a pace blank to use a first-timer estimate. A wetsuit makes the projected swim 5% faster; leave it off if race water is usually too warm for one.
+          </span>
+        </fieldset>
+      ) : null}
 
       <SubmitButton className={styles.primary} pendingLabel="Saving and re-planning…">
         Save and re-plan

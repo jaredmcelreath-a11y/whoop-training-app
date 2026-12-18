@@ -25,6 +25,7 @@ import {
   swimSetLines,
   structureLine,
   weeksToRace,
+  weekCard,
 } from "./view";
 import type { PlanSettings } from "./settings";
 
@@ -479,5 +480,74 @@ describe("swimSetLines nonstop opener", () => {
       coolDownMin: 3,
     });
     expect(lines[1]).toBe("Main set: 27 min nonstop, then 5 down-and-backs (about 250 yd), rest 25 s. Repeat for the other 25 min");
+  });
+});
+
+describe("weekCard", () => {
+  const tri = { planKind: "triathlon" as const, raceDate: "2027-10-17", seasonStart: "2026-10-12" };
+  const base = { index: 9, phase: "base" as const, recovery: false, gainPhase: false };
+
+  it("the triathlon card is unchanged", () => {
+    expect(weekCard(tri, base, true, "2026-12-16")).toEqual({
+      cap: "Base · Week 10",
+      value: 43,
+      unit: "Weeks to Race Day",
+      line: "Sun Oct 17",
+    });
+    expect(weekCard(tri, base, false, "2026-12-16").cap).toBe("Race Day");
+  });
+
+  it("a fitness week card counts weeks since the start", () => {
+    const fit = { planKind: "fitness" as const, raceDate: "2027-12-20", seasonStart: "2026-12-21" };
+    const meta = { index: 3, phase: "fitness", recovery: false, gainPhase: false };
+    expect(weekCard(fit, meta, true, "2027-01-13")).toEqual({ cap: "Fitness Plan", value: 4, unit: "Weeks", line: `Since ${dayHeading("2026-12-21")}` });
+    expect(weekCard(fit, { ...meta, index: 0 }, true, "2026-12-23").unit).toBe("Week");
+    // Another week: counted from the season start, at least 1.
+    expect(weekCard(fit, null, false, "2027-01-13").value).toBe(4);
+    expect(weekCard(fit, null, false, "2026-12-01").value).toBe(1);
+  });
+
+  it("labels the fitness kinds", () => {
+    expect([KIND_LABEL.incline_walk, KIND_LABEL.pilates, KIND_LABEL.stairmaster]).toEqual(["Incline Walk", "Pilates", "Stairmaster"]);
+  });
+});
+
+describe("settingsFromForm on a fitness plan", () => {
+  const FIT: PlanSettings = {
+    ...CURRENT,
+    planKind: "fitness",
+    seasonStart: "2026-12-21",
+    raceDate: "2027-12-20",
+    longRideDow: 5,
+    longRunDow: 6,
+    restDow: 3,
+    secondRestDow: 6,
+    goalSec: 21_600,
+    runRaceDate: "2027-05-02",
+  };
+  const SHOWN = { w1Start: "06:00", w1End: "07:00", restDow: "3", secondRestDow: "6", jointStatus: "caution", painMonitoring: "on" };
+
+  it("saves without race fields and keeps the stored race values", () => {
+    const r = settingsFromForm(form(SHOWN), FIT);
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    const keep = ["raceDate", "longRideDow", "longRunDow", "poolLengthM", "poolUnit", "goalSec", "runRaceDate", "planKind"] as const;
+    for (const k of keep) expect(r.settings[k], k).toEqual(FIT[k]);
+    expect(r.settings.windows).toEqual([{ start: "06:00", end: "07:00" }]);
+  });
+
+  it("lets a rest day fall on a placeholder long day", () => {
+    expect(settingsFromForm(form({ ...SHOWN, restDow: "5", secondRestDow: "6" }), FIT).ok).toBe(true);
+  });
+
+  it("still rejects two equal rest days", () => {
+    expect(settingsFromForm(form({ ...SHOWN, restDow: "3", secondRestDow: "3" }), FIT).ok).toBe(false);
+  });
+
+  it("the triathlon form still needs a pool length", () => {
+    const noPool: Record<string, string> = { ...VALID };
+    delete noPool.poolLength;
+    const r = settingsFromForm(form(noPool), CURRENT);
+    expect(r).toEqual({ ok: false, error: "Pool length must be a positive number in yards, meters or feet" });
   });
 });

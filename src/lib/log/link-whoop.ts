@@ -113,9 +113,9 @@ export type LinkedWorkout = {
   end: Date;
 };
 
-/** "WHOOP: strain 9.4 · avg HR 142 · 31 min"; parts WHOOP did not score are left out. */
-export function formatWhoop(w: LinkedWorkout): string {
-  const parts = ["WHOOP:"];
+/** "WHOOP: strain 9.4 · avg HR 142 · 31 min"; parts the wearable did not score are left out. `label` names it ("Oura"). */
+export function formatWhoop(w: LinkedWorkout, label = "WHOOP"): string {
+  const parts = [`${label}:`];
   const bits: string[] = [];
   if (w.strain !== null) bits.push(`strain ${w.strain.toFixed(1)}`);
   if (w.avgHr !== null) bits.push(`avg HR ${w.avgHr}`);

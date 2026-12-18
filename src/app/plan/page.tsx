@@ -22,13 +22,13 @@ import {
   sessionMetaLabel,
   intervalsLine,
   KIND_LABEL,
+  weekCard,
   PHASE_LABEL,
   parseWeekParam,
   prescriptionLine,
   shortDay,
   structureLine,
   weekStrip,
-  weeksToRace,
   WEEKDAYS,
   type RxLine,
 } from "@/lib/plan/view";
@@ -39,6 +39,7 @@ import { canUncheck, changeFor, type ChangeView as Change } from "@/lib/plan/tod
 import { PlanHeader } from "./plan-nav";
 import { StripBox } from "./strip-box";
 import styles from "./plan.module.css";
+import { getWearable } from "@/lib/wearable";
 
 const DAYS_PER_WEEK = 7;
 
@@ -118,16 +119,18 @@ async function WeekContent({ searchParams }: { searchParams: SearchParams }) {
   const hold = todayPlan && (todayPlan.readiness.painHold || todayPlan.readiness.jointRestricted) ? todayPlan.readiness : null;
 
   const meta = days.flatMap((d) => d.sessions).map((s) => (s.details as { week?: WeekMeta }).week).find(Boolean);
-  const left = weeksToRace(weekStart(today), settings.raceDate);
   const strip = weekStrip(days, today);
-  const phaseName = meta ? (PHASE_LABEL[meta.phase as keyof typeof PHASE_LABEL] ?? titleCase(meta.phase)) : null;
+  const card = weekCard(settings, meta ?? null, isCurrent, today);
+  const fitness = settings.planKind === "fitness";
+  // What a pain hold or restricted joints change: her plan has no runs.
+  const swapped = fitness ? "jumps are removed and Pilates is optional" : "runs and jumps are swapped";
 
   return (
     <>
       <Card hot>
-        <Cap>{phaseName && isCurrent && meta ? `${phaseName} · Week ${meta.index + 1}` : "Race Day"}</Cap>
-        <BigNum unit={left === 1 ? "Week to Race Day" : "Weeks to Race Day"}>{left}</BigNum>
-        <p className={styles.countdownDate}>{dayHeading(settings.raceDate)}</p>
+        <Cap>{card.cap}</Cap>
+        <BigNum unit={card.unit}>{card.value}</BigNum>
+        <p className={styles.countdownDate}>{card.line}</p>
       </Card>
 
       <nav className={styles.weekNav} aria-label="Week">
@@ -136,7 +139,9 @@ async function WeekContent({ searchParams }: { searchParams: SearchParams }) {
         </Link>
         <div className={styles.weekLabel}>
           <WeekPicker key={ws} weekStart={ws} label={`${shortDay(ws)} – ${shortDay(addDays(ws, DAYS_PER_WEEK - 1))}`} />
-          {meta ? (
+          {meta && fitness ? (
+            <div className={styles.weekMeta}>Week {meta.index + 1}</div>
+          ) : meta ? (
             <div className={styles.weekMeta}>
               Week {meta.index + 1} · {PHASE_LABEL[meta.phase as keyof typeof PHASE_LABEL] ?? meta.phase}
               {meta.recovery ? " · Recovery Week" : ""}
@@ -172,11 +177,11 @@ async function WeekContent({ searchParams }: { searchParams: SearchParams }) {
 
       {hold?.painHold ? (
         <p className={styles.banner} role="status">
-          Pain hold active: runs and jumps are swapped. Log your pain daily to clear it.
+          Pain hold active: {swapped}. Log your pain daily to clear it.
         </p>
       ) : hold ? (
         <p className={styles.banner} role="status">
-          Joint status restricted: runs and jumps are swapped. Change it in{" "}
+          Joint status restricted: {swapped}. Change it in{" "}
           <Link href="/plan/settings" className={styles.whyLink}>
             Plan Settings
           </Link>
@@ -216,7 +221,7 @@ async function WeekContent({ searchParams }: { searchParams: SearchParams }) {
               <h2 className={styles.dayName}>{dayHeading(d.date)}</h2>
               {isToday ? <span className={styles.todayBadge}>Today</span> : null}
               {isToday && todayPlan && todayPlan.readiness.color !== "unknown" ? (
-                <span className={styles.colorBadge}>Recovery: {titleCase(todayPlan.readiness.color)}</span>
+                <span className={styles.colorBadge}>{getWearable().recoveryLabel}: {titleCase(todayPlan.readiness.color)}</span>
               ) : null}
             </div>
             {sessions.length ? (

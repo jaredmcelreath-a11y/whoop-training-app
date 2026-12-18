@@ -10,6 +10,8 @@ import { addDays, localDate, weekStart } from "@/lib/log/dates";
 import { getPlanSettings } from "@/lib/plan/settings";
 import { longDate, PHASE_BLURB, PHASE_LABEL, phaseBlocks, shortDay, weeksToRace } from "@/lib/plan/view";
 import { PlanHeader } from "../plan-nav";
+import { visibility } from "@/lib/ui/visibility";
+import { getWearable } from "@/lib/wearable";
 import styles from "../plan.module.css";
 import { PageSkeleton } from "@/components/ui/ui";
 
@@ -35,6 +37,8 @@ async function SeasonContent() {
   const tz = getEnv().OWNER_TZ;
   const now = new Date();
   const settings = await getPlanSettings(getDb(), now, tz);
+  // A fitness plan has no season: its race fields are placeholders.
+  if (!visibility(settings.planKind, getWearable()).season) redirect("/plan");
   const thisWeek = weekStart(localDate(now, tz));
   const { weeks } = seasonCalendar(settings);
   const blocks = phaseBlocks(weeks);

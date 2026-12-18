@@ -340,6 +340,13 @@
   gap: 6px;
 }
 
+/* Without a strain ring: sleep and recovery side by side, centered. */
+.ringsTwo {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr);
+  max-width: 80%;
+  margin-inline: auto;
+}
+
 .miniRing {
   min-width: 0;
   text-align: center;

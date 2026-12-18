@@ -41,6 +41,7 @@ import { getPlanSettings } from "@/lib/plan/settings";
 import { NEED } from "./needs";
 import { latestSweatRates, waterToday } from "./water";
 import { getNutritionSettings, type NutritionSettings } from "./settings";
+import { getWearable } from "@/lib/wearable";
 
 /** Non-endurance kinds whose minutes count toward the kcal swing (not toward carbs). */
 const LOAD_KINDS: ReadonlySet<string> = new Set(["strength", "incline_walk", "stairmaster"]);
@@ -192,6 +193,7 @@ async function computeEstimate(
       heightCm: body.heightCm,
       ageYears: null, // No birth date is stored, so Mifflin-St Jeor cannot run.
       sex: sexOf(settings.refProfile),
+      sourceLabel: getWearable().label,
     });
   };
 
@@ -435,7 +437,7 @@ export async function getDayNutrition(db: Db, date: string, now: Date, tz: strin
   // A past day is read only: its week's estimate is computed if missing, never stored.
   const estimate = await ensureEnergyEstimate(db, ws, now, tz, { store: date >= today });
   const usable = estimate !== null && isPos(estimate.tdeeKcal);
-  if (!usable && ws >= weekStartOf(today)) need(NEED.burn);
+  if (!usable && ws >= weekStartOf(today)) need(getWearable().id === "oura" ? NEED.burnOura : NEED.burn);
 
   let targets: DayTargetsResult | null = null;
   let energy: DayNutrition["energy"] = null;
@@ -457,7 +459,7 @@ export async function getDayNutrition(db: Db, date: string, now: Date, tz: strin
             ruleIds: ["nutrition.gainRate" as const],
             reasons: [{ ruleId: "nutrition.gainRate" as const, text: "Outside the season calendar: no surplus, target is the burn estimate." }],
           };
-    const ex = plannedExerciseKcal(sessions, weight.kg, await exerciseHistory(db, now));
+    const ex = plannedExerciseKcal(sessions, weight.kg, await exerciseHistory(db, now), getWearable().label);
     targets = dayTargets({
       weeklyAvgKcal: weekly.kcal,
       dayEnduranceMin: enduranceMin(date),

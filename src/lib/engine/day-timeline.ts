@@ -64,6 +64,8 @@ export type TimelineInput = {
   /** WHOOP sleep need (min); null means no bedtime item. */
   sleepNeedMin: number | null;
   wakeTime?: string;
+  /** The wearable the sleep need comes from, for the bedtime text. Default "WHOOP". */
+  wearableLabel?: string;
 };
 
 // Calendar facts and the display grid, not tunable thresholds.
@@ -263,8 +265,8 @@ export function buildTimeline(i: TimelineInput): TimelineItem[] {
       title: "Bedtime",
       detail:
         anchor.earlierMin > 0
-          ? `${anchor.earlierMin} min earlier than your steady bedtime: WHOOP shows extra sleep need tonight.`
-          : "Your steady bedtime, from your average WHOOP sleep need and time awake in bed.",
+          ? `${anchor.earlierMin} min earlier than your steady bedtime: ${i.wearableLabel ?? "WHOOP"} shows extra sleep need tonight.`
+          : `Your steady bedtime, from your average ${i.wearableLabel ?? "WHOOP"} sleep need and time awake in bed.`,
       ruleIds: ["recovery.anchorBedtime", "recovery.sleepDebt"],
     });
   } else if (bed !== null) {
@@ -272,7 +274,7 @@ export function buildTimeline(i: TimelineInput): TimelineItem[] {
       at: bed,
       kind: "bedtime",
       title: "Bedtime",
-      detail: `Based on last night's WHOOP sleep need of ${Math.floor((i.sleepNeedMin as number) / MIN_PER_HOUR)} h ${Math.round((i.sleepNeedMin as number) % MIN_PER_HOUR)} min.`,
+      detail: `Based on last night's ${i.wearableLabel ?? "WHOOP"} sleep need of ${Math.floor((i.sleepNeedMin as number) / MIN_PER_HOUR)} h ${Math.round((i.sleepNeedMin as number) % MIN_PER_HOUR)} min.`,
       ruleIds: ["recovery.sleepDebt"],
     });
   }
@@ -551,7 +553,8 @@ const hhmm = (m: number) => `${String(Math.floor((m % 1440) / 60)).padStart(2, "
  * anything else becomes its own item. Items stay in day order (a bedtime after midnight
  * stays last), and a workout on another item's minute moves 5 min later.
  */
-export function mergeActual(items: readonly TimelineItem[], actual: readonly ActualWorkout[]): TimelineItem[] {
+/** `wearableLabel` names the wearable a recorded workout came from ("From Oura"). */
+export function mergeActual(items: readonly TimelineItem[], actual: readonly ActualWorkout[], wearableLabel = "WHOOP"): TimelineItem[] {
   // Absolute minutes in day order: a clock time that goes backwards belongs to the next day.
   let offset = 0;
   let prev = -1;
@@ -583,7 +586,7 @@ export function mergeActual(items: readonly TimelineItem[], actual: readonly Act
           kind: "session",
           ...(w.sport ? { sport: w.sport } : {}),
           title,
-          detail: `${w.source === "whoop" ? "From WHOOP" : "Logged"} · ${w.durationMin} min`,
+          detail: `${w.source === "whoop" ? `From ${wearableLabel}` : "Logged"} · ${w.durationMin} min`,
           ruleIds: [],
         },
       });

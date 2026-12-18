@@ -121,3 +121,11 @@ describe("fitness kinds", () => {
     expect(await findWhoopMatch(db, "run", at("07:00"), at("07:30"))).toBeNull();
   });
 });
+
+describe("formatWhoop label", () => {
+  const w = { strain: null, avgHr: 120, start: new Date("2027-01-04T12:00:00Z"), end: new Date("2027-01-04T12:32:00Z") };
+  it("names the wearable that recorded it", () => {
+    expect(formatWhoop(w, "Oura")).toBe("Oura: avg HR 120 · 32 min");
+    expect(formatWhoop(w)).toBe("WHOOP: avg HR 120 · 32 min");
+  });
+});

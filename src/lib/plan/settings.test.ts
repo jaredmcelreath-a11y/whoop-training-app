@@ -111,6 +111,14 @@ describe("updatePlanSettings", () => {
     await getPlanSettings(db, NOW, TZ);
     await expect(updatePlanSettings(db, { restDow: 5 })).rejects.toThrow(/day/i);
   });
+
+  it("lets a fitness rest day fall on a placeholder long day", async () => {
+    await getPlanSettings(db, NOW, TZ);
+    await db.update(planSettings).set({ planKind: "fitness", longRideDow: 5, longRunDow: 6 });
+    const after = await updatePlanSettings(db, { restDow: 5, secondRestDow: 6 });
+    expect([after.planKind, after.restDow, after.secondRestDow]).toEqual(["fitness", 5, 6]);
+    await expect(updatePlanSettings(db, { restDow: 6, secondRestDow: 6 })).rejects.toThrow(/second rest day/i);
+  });
 });
 
 describe("PlanSettingsInput", () => {

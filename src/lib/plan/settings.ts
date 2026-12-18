@@ -104,33 +104,16 @@ export const PlanSettingsInput = z
     runRaceDate: dateStr.nullable().optional(),
     runRaceGoalSecPerMi: z.number().int().min(RUN_PACE_S[0]).max(RUN_PACE_S[1]).nullable().optional(),
     raceWetsuit: z.boolean().optional(),
+    planKind: z.enum(["triathlon", "fitness"]).optional(),
   })
   .superRefine((v, ctx) => {
-    const weeks = daysBetween(v.seasonStart, v.raceDate) / DAYS_PER_WEEK;
-    if (weeks < MIN_WEEKS_TO_RACE || weeks > MAX_WEEKS_TO_RACE) {
-      ctx.addIssue({
-        code: "custom",
-        path: ["raceDate"],
-        message: `Race date must be ${MIN_WEEKS_TO_RACE}-${MAX_WEEKS_TO_RACE} weeks after the season start`,
-      });
-    }
-    if (new Set([v.longRideDow, v.longRunDow, v.restDow]).size !== 3) {
-      ctx.addIssue({
-        code: "custom",
-        path: ["restDow"],
-        message: "Long ride, long run and rest day must be three different days",
-      });
-    }
-    const second = v.secondRestDow ?? null;
-    if (second !== null && [v.longRideDow, v.longRunDow, v.restDow].includes(second)) {
-      ctx.addIssue({
-        code: "custom",
-        path: ["secondRestDow"],
-        message: "The second rest day must differ from the long ride, long run and rest day",
-      });
-    }
-    if (v.runRaceDate && (v.runRaceDate <= v.seasonStart || v.runRaceDate >= v.raceDate)) {
-      ctx.addIssue({ code: "custom", path: ["runRaceDate"], message: "The half marathon must fall between the season start and race day" });
+    if (v.planKind === "fitness") {
+      // No race: the race date and long days are hidden placeholders, so only the rest days must differ.
+      if (v.secondRestDow != null && v.secondRestDow === v.restDow) {
+        ctx.addIssue({ code: "custom", path: ["secondRestDow"], message: "The second rest day must differ from the rest day" });
+      }
+    } else {
+      raceChecks(v, ctx);
     }
     v.windows.forEach((w, i) => {
       if (w.start >= w.end) {
@@ -142,6 +125,39 @@ export const PlanSettingsInput = z
       }
     });
   });
+
+/** The triathlon checks: the race window, distinct long and rest days, the half marathon's date. */
+function raceChecks(
+  v: { seasonStart: string; raceDate: string; longRideDow: number; longRunDow: number; restDow: number; secondRestDow?: number | null; runRaceDate?: string | null },
+  ctx: z.RefinementCtx,
+): void {
+  const weeks = daysBetween(v.seasonStart, v.raceDate) / DAYS_PER_WEEK;
+  if (weeks < MIN_WEEKS_TO_RACE || weeks > MAX_WEEKS_TO_RACE) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["raceDate"],
+      message: `Race date must be ${MIN_WEEKS_TO_RACE}-${MAX_WEEKS_TO_RACE} weeks after the season start`,
+    });
+  }
+  if (new Set([v.longRideDow, v.longRunDow, v.restDow]).size !== 3) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["restDow"],
+      message: "Long ride, long run and rest day must be three different days",
+    });
+  }
+  const second = v.secondRestDow ?? null;
+  if (second !== null && [v.longRideDow, v.longRunDow, v.restDow].includes(second)) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["secondRestDow"],
+      message: "The second rest day must differ from the long ride, long run and rest day",
+    });
+  }
+  if (v.runRaceDate && (v.runRaceDate <= v.seasonStart || v.runRaceDate >= v.raceDate)) {
+    ctx.addIssue({ code: "custom", path: ["runRaceDate"], message: "The half marathon must fall between the season start and race day" });
+  }
+}
 
 function firstMondayOnOrAfter(d: string): string {
   const dowIdx = (new Date(`${d}T00:00:00Z`).getUTCDay() + 6) % DAYS_PER_WEEK;

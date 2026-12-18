@@ -11,6 +11,8 @@ import { PlanHeader } from "../plan-nav";
 import styles from "../plan.module.css";
 import { PlanSettingsForm } from "./settings-form";
 import { PageSkeleton } from "@/components/ui/ui";
+import { visibility } from "@/lib/ui/visibility";
+import { getWearable } from "@/lib/wearable";
 
 /** Static shell; the settings (session + DB read) stream in. */
 export default function PlanSettingsPage() {
@@ -36,7 +38,7 @@ async function SettingsContent() {
         Season start: {longDate(settings.seasonStart)}. Saving re-plans every week from today on; past and completed
         sessions stay as they are.
       </p>
-      <PlanSettingsForm settings={settings} />
+      <PlanSettingsForm settings={settings} raceSettings={visibility(settings.planKind, getWearable()).raceSettings} />
     </section>
   );
 }

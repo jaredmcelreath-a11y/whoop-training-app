@@ -19,6 +19,7 @@ import { getNutritionSettings } from "@/lib/nutrition/settings";
 import { getPlanSettings } from "@/lib/plan/settings";
 import { dayHeading } from "@/lib/plan/view";
 import styles from "./day.module.css";
+import { getWearable } from "@/lib/wearable";
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
@@ -72,9 +73,10 @@ async function DayContent({ searchParams }: { searchParams: SearchParams }) {
     sleepNeedMin,
     wakeTime: ps.wakeTime ?? undefined,
     bedtime: anchorIn ? anchorBedtime(anchorIn) : undefined,
+    wearableLabel: getWearable().label,
   });
   // Real workouts sit at their actual start: a planned one moves there, others are added.
-  const items = mergeActual(planned, await actualWorkouts(db, date, tz));
+  const items = mergeActual(planned, await actualWorkouts(db, date, tz), getWearable().label);
 
   const nowHHMM =
     date === today
@@ -117,7 +119,7 @@ async function DayContent({ searchParams }: { searchParams: SearchParams }) {
             ))}
           </ul>
         ) : null}
-        {sleepNeedMin === null ? <p className={styles.small}>No WHOOP sleep need yet, so no bedtime is shown.</p> : null}
+        {sleepNeedMin === null ? <p className={styles.small}>No {getWearable().label} sleep need yet, so no bedtime is shown.</p> : null}
       </Card>
 
       <h2 className={styles.sectionTitle}>Timeline</h2>

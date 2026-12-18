@@ -117,6 +117,13 @@ describe("buildTimeline", () => {
     expect(bed.detail).toBe("Based on last night's WHOOP sleep need of 8 h 15 min.");
   });
 
+  it("bedtime names her wearable", () => {
+    const [bed] = of(buildTimeline(input({ sleepNeedMin: 495, wearableLabel: "Oura" })), "bedtime");
+    expect(bed.detail).toBe("Based on last night's Oura sleep need of 8 h 15 min.");
+    const [steady] = of(buildTimeline(input({ sleepNeedMin: 495, bedtime: { inBedMin: 22 * 60, earlierMin: 0 }, wearableLabel: "Oura" })), "bedtime");
+    expect(steady.detail).toContain("average Oura sleep need");
+  });
+
   it("without a sleep need, meals spread over the catalog's fallback awake day", () => {
     const items = buildTimeline(input({ sleepNeedMin: null, mealsPerDay: 2 }));
     const wake = min(of(items, "wake")[0].time);
@@ -480,6 +487,8 @@ describe("mergeActual (real workouts on the timeline)", () => {
     expect(added.kind).toBe("session");
     expect(added.title).toBe("Weightlifting");
     expect(added.detail).toBe("From WHOOP · 50 min");
+    const oura = mergeActual(day, [{ startHHMM: "18:00", sport: "strength", title: "weightlifting", durationMin: 50, source: "whoop" }], "Oura");
+    expect(oura.find((x) => x.time === "18:00")!.detail).toBe("From Oura · 50 min");
     expect(added.ruleIds).toEqual([]);
     expect(out.filter((x) => x.kind === "session")).toHaveLength(2);
   });

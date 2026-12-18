@@ -13,6 +13,8 @@ import { ensureWeekProjection, liveWeekProjection, projectionHistory } from "@/l
 import { getPlanSettings } from "@/lib/plan/settings";
 import styles from "./projection.module.css";
 import { PageSkeleton } from "@/components/ui/ui";
+import { visibility } from "@/lib/ui/visibility";
+import { getWearable } from "@/lib/wearable";
 
 /** Static shell; the projection streams in. Opened from the Projected Finish card on Today. */
 export default function ProjectionPage() {
@@ -41,11 +43,14 @@ async function Projection() {
   const now = new Date();
   const today = localDate(now, tz);
   const ws = weekStart(today);
+  // No race on a fitness plan: never compute or save a projection there.
+  const settings = await getPlanSettings(db, now, tz);
+  if (!visibility(settings.planKind, getWearable()).raceProjection) redirect("/plan");
   const P = RULES["race.projection"].params;
   const current = await ensureWeekProjection(db, ws, tz);
   // All saved weeks, so the chart starts from the very first projection.
   const history = await projectionHistory(db, ws, Number.MAX_SAFE_INTEGER);
-  const { goalSec } = await getPlanSettings(db, now, tz);
+  const { goalSec } = settings;
   const liveS = await liveWeekProjection(db, ws, today, tz);
   return <ProjectionCard current={current} history={history} goalSec={goalSec} goalDefaultSec={P.defaultGoalSec} liveS={liveS} />;
 }

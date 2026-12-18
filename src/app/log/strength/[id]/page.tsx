@@ -28,6 +28,7 @@ import styles from "../strength.module.css";
 import { DeleteWorkoutButton, SetRow } from "./set-row";
 import { ExercisePicker } from "./exercise-picker";
 import { PageSkeleton } from "@/components/ui/ui";
+import { getWearable } from "@/lib/wearable";
 
 /** Static shell; the session, params and search params are runtime data and stream in. */
 export default function WorkoutPage({ params, searchParams }: PageProps<"/log/strength/[id]">) {
@@ -81,7 +82,7 @@ async function Workout({
     <>
       <h1 className={styles.title}>Workout · {shortDate(session.localDate)}</h1>
       <p className={styles.sub}>{finished ? "Finished" : "In progress"}</p>
-      {whoop ? <p className={styles.sub}>{formatWhoop(whoop)}</p> : null}
+      {whoop ? <p className={styles.sub}>{formatWhoop(whoop, getWearable().label)}</p> : null}
 
       {blocks.map((b, i) => {
         const mine = sets.filter((s) => s.exerciseId === b.exerciseId);

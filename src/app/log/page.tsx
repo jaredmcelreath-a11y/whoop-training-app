@@ -19,6 +19,8 @@ import { localDate } from "@/lib/log/dates";
 import { WeeklyForm, WeightForm } from "./forms";
 import { dismissWorkoutAction } from "./actions";
 import styles from "./log.module.css";
+import { visibility } from "@/lib/ui/visibility";
+import { getWearable } from "@/lib/wearable";
 
 const SECTIONS: { href: string; label: string; icon: IconName }[] = [
   { href: "/log/strength", label: "Strength", icon: "lift" },
@@ -49,10 +51,13 @@ async function LogContent() {
   const tz = getEnv().OWNER_TZ;
   const now = new Date();
   const today = localDate(now, tz);
+  const wearable = getWearable();
+  // VO2 max and WHOOP Age are read off the WHOOP app; other wearables have no such box.
+  const whoopWeekly = visibility("triathlon", wearable).whoopWeekly;
   // Independent reads load together. Today's adapted sessions are the same list Today shows (a
   // hold or swap drops the lift).
   const [week, weight, needDetails, hub, day] = await Promise.all([
-    getWeekly(db, today),
+    whoopWeekly ? getWeekly(db, today) : Promise.resolve(null),
     getWeightTrend(db, now, tz),
     unlinkedWhoopCardio(db, now),
     getLogHub(db, now, tz),
@@ -113,22 +118,24 @@ async function LogContent() {
           </Reenter>
         </section>
       </Card>
-      <Card>
-        <section id="weekly">
-          <Reenter
-            key={week ? `wk-${week.updatedAt.getTime()}` : "wk-none"}
-            title={<Cap>This Week</Cap>}
-            open={weekOpen}
-            summary={week ? `VO2 Max ${week.vo2max ?? "—"} · Age ${week.whoopAge ?? "—"}` : null}
-          >
-            <WeeklyForm vo2max={week?.vo2max ?? null} whoopAge={week?.whoopAge ?? null} />
-          </Reenter>
-        </section>
-      </Card>
+      {whoopWeekly ? (
+        <Card>
+          <section id="weekly">
+            <Reenter
+              key={week ? `wk-${week.updatedAt.getTime()}` : "wk-none"}
+              title={<Cap>This Week</Cap>}
+              open={weekOpen}
+              summary={week ? `VO2 Max ${week.vo2max ?? "—"} · Age ${week.whoopAge ?? "—"}` : null}
+            >
+              <WeeklyForm vo2max={week?.vo2max ?? null} whoopAge={week?.whoopAge ?? null} />
+            </Reenter>
+          </section>
+        </Card>
+      ) : null}
 
       {needDetails.length ? (
         <Card>
-          <Cap>WHOOP Workouts Missing Details</Cap>
+          <Cap>{wearable.label} Workouts Missing Details</Cap>
           <p className={styles.sub}>Add distance, pool length or watts so pace and power show in Progress.</p>
           <ul className={styles.detailsList}>
             {needDetails.map((w) => (

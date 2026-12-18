@@ -1,11 +1,12 @@
 import type { MetadataRoute } from "next";
 import { appConfig } from "@/lib/app-config";
+import { getWearable } from "@/lib/wearable";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
     name: appConfig().name,
     short_name: appConfig().name,
-    description: "Personal training dashboard built on WHOOP data.",
+    description: `Personal training dashboard built on ${getWearable().label} data.`,
     start_url: "/",
     display: "standalone",
     background_color: "#0b0e12",

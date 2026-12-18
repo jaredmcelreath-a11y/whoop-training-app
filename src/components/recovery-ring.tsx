@@ -4,8 +4,18 @@ import styles from "./recovery-ring.module.css";
 const R = 62;
 const CIRC = 2 * Math.PI * R;
 
-/** The big recovery ring on Today. Without a score it shows an empty track and the pending label. */
-export function RecoveryRing({ score, band, pendingLabel }: { score: number | null; band: Band | null; pendingLabel: string }) {
+/** The big recovery ring on Today. Without a score it shows an empty track and the pending label. `label` names the score (Oura: "Readiness"). */
+export function RecoveryRing({
+  score,
+  band,
+  pendingLabel,
+  label = "Recovery",
+}: {
+  score: number | null;
+  band: Band | null;
+  pendingLabel: string;
+  label?: string;
+}) {
   const scored = score !== null && band !== null && Number.isFinite(score);
   const pct = scored ? Math.min(Math.max(score, 0), 100) : 0;
   return (
@@ -14,7 +24,7 @@ export function RecoveryRing({ score, band, pendingLabel }: { score: number | nu
         className={styles.ring}
         viewBox="0 0 150 150"
         role="img"
-        aria-label={scored ? `Recovery ${Math.round(pct)}%, ${BAND_LABEL[band]}` : `Recovery ${pendingLabel}`}
+        aria-label={scored ? `${label} ${Math.round(pct)}%, ${BAND_LABEL[band]}` : `${label} ${pendingLabel}`}
       >
         <circle cx="75" cy="75" r={R} className={styles.track} />
         {scored ? (

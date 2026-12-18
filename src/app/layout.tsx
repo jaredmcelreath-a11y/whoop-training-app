@@ -3,13 +3,14 @@ import { THEME_SCRIPT, themeColor } from "@/lib/ui/theme";
 import { ThemeSync } from "@/components/theme-sync";
 import { appConfig } from "@/lib/app-config";
 import "./globals.css";
+import { getWearable } from "@/lib/wearable";
 
 // Read at build time; each deployment builds with its own APP_NAME / APP_ACCENT.
-const { name, accent } = appConfig();
+const { name, accent, wearable } = appConfig();
 
 export const metadata: Metadata = {
   title: name,
-  description: "Personal training dashboard built on WHOOP data.",
+  description: `Personal training dashboard built on ${getWearable(wearable).label} data.`,
   appleWebApp: { capable: true, title: name, statusBarStyle: "black-translucent" },
   icons: {
     icon: [

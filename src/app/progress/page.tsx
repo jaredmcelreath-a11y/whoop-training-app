@@ -14,6 +14,9 @@ import { splitAtGaps, type LiftSeries, type Point, type Range } from "@/lib/prog
 import { getTrainingProgress, type TrainingProgress } from "@/lib/progress/training";
 import { gainLine, liftChart, scanBodyFatPct, minSec, paceLabel, parseRange, RANGE_LABEL, RANGES, scanSplitText, shortDate, signed1, thousands } from "@/lib/progress/view";
 import styles from "./progress.module.css";
+import { getPlanSettings } from "@/lib/plan/settings";
+import { visibility } from "@/lib/ui/visibility";
+import { getWearable } from "@/lib/wearable";
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
@@ -57,6 +60,8 @@ async function ProgressContent({ searchParams }: { searchParams: SearchParams })
   const body = await safe(() => getBodyProgress(db, now, tz, range));
   const markers = await safe(() => listMarkers(db));
   const training = await safe(() => getTrainingProgress(db, now, tz, range));
+  // Race paces, power and VO2 max are for a triathlon plan.
+  const show = visibility((await getPlanSettings(db, now, tz)).planKind, getWearable());
 
   return (
     <>
@@ -89,9 +94,11 @@ async function ProgressContent({ searchParams }: { searchParams: SearchParams })
       </Section>
       <LabsCard markers={markers} />
       <LiftsCard lifts={training?.lifts ?? null} range={range} />
-      <Section title="Endurance" data={training}>
-        {(t) => <EnduranceSection training={t} />}
-      </Section>
+      {show.enduranceProgress ? (
+        <Section title="Endurance" data={training}>
+          {(t) => <EnduranceSection training={t} />}
+        </Section>
+      ) : null}
       <Section title="Adherence" data={training}>
         {(t) => <AdherenceSection training={t} />}
       </Section>

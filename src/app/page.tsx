@@ -6,6 +6,8 @@ import { requireSession } from "@/lib/auth/session";
 import { getEnv } from "@/lib/env";
 import { getTodaySummary, unscoredLabel, type TodaySummary } from "@/lib/today";
 import { getDayPlan, getStrainTarget, storedDaySessions, type DaySession } from "@/lib/plan/service";
+import { getPlanSettings } from "@/lib/plan/settings";
+import { visibility } from "@/lib/ui/visibility";
 import type { StrainTarget } from "@/lib/engine/strain-target";
 import { recoveryBand } from "@/lib/ui/recovery";
 import { weightHint } from "@/lib/ui/weight-hint";
@@ -39,7 +41,7 @@ export default function TodayPage({ searchParams }: { searchParams: SearchParams
             <Icon name="settings" size={20} />
           </Link>
         </header>
-        <Suspense fallback={<TodaySkeleton />}>
+        <Suspense fallback={<TodaySkeleton strain={getWearable().hasStrain} recoveryLabel={getWearable().recoveryLabel} />}>
           <TodayContent searchParams={searchParams} />
         </Suspense>
       </Page>
@@ -64,24 +66,29 @@ async function TodayContent({ searchParams }: { searchParams: SearchParams }) {
   // load together. Today is adapted; a past day is its stored rows only (getDayPlan would mark,
   // generate and log). The projection is saved on first view; a past day only reads it.
   const ws = weekStart(date);
+  const wearable = getWearable();
+  // Strain and the race projection show only where they apply (her app has neither).
+  const show = visibility((await getPlanSettings(db, realNow, tz)).planKind, wearable);
   const [t, sessions, projection] = await Promise.all([
     getTodaySummary(db, now, tz),
     (past ? storedDaySessions(db, date) : getDayPlan(db, date, realNow, tz).then((p) => p.sessions)).catch((err): DaySession[] | null => {
       console.error("getDayPlan failed:", err);
       return null;
     }),
-    (past ? savedWeekProjection(db, ws) : ensureWeekProjection(db, ws, tz)).catch((err): SavedProjection | null => {
-      console.error("race projection failed:", err);
-      return null;
-    }),
+    !show.raceProjection
+      ? Promise.resolve(null)
+      : (past ? savedWeekProjection(db, ws) : ensureWeekProjection(db, ws, tz)).catch((err): SavedProjection | null => {
+          console.error("race projection failed:", err);
+          return null;
+        }),
   ]);
   const score = t.recovery?.score ?? null;
-  const band = recoveryBand(score, getWearable().id);
+  const band = recoveryBand(score, wearable.id);
 
   // The strain target uses the day's sessions, so it comes after them.
   let target: StrainTarget | null = null;
   try {
-    target = sessions ? await getStrainTarget(db, date, sessions, tz) : null;
+    target = sessions && show.strain ? await getStrainTarget(db, date, sessions, tz) : null;
   } catch (err) {
     console.error("getStrainTarget failed:", err);
   }
@@ -114,19 +121,20 @@ async function TodayContent({ searchParams }: { searchParams: SearchParams }) {
         )}
       </nav>
       {past ? null : <Banner connection={t.connection} />}
-      <div className={styles.rings}>
+      <div className={show.strain ? styles.rings : `${styles.rings} ${styles.ringsTwo}`}>
         <SleepRing t={t} />
         <div>
           <RecoveryRing
             score={score}
             band={band}
             pendingLabel={t.recovery ? unscoredLabel(t.recovery.state) : "No Data"}
+            label={wearable.recoveryLabel}
           />
           <p className={styles.ringSub}>
             7-day avg {t.recovery?.avg7 == null ? "—" : `${Math.round(t.recovery.avg7)}%`}
           </p>
         </div>
-        <StrainRing t={t} target={target} />
+        {show.strain ? <StrainRing t={t} target={target} /> : null}
       </div>
       <div className={styles.chips}>
         <HrvChip t={t} />
@@ -151,7 +159,7 @@ async function TodayContent({ searchParams }: { searchParams: SearchParams }) {
       {/* A past day is read only: no sync. Today syncs after it is shown (WearableSync). */}
       {past ? null : (
         <WearableSync
-          brand={getWearable().label}
+          brand={wearable.label}
           label={t.lastSyncedAt ? `Last synced ${formatDateTime(t.lastSyncedAt, tz)}` : "Not synced yet"}
           due={t.connection === "connected" && syncDue(t.lastSyncedAt, realNow)}
         />
@@ -243,20 +251,23 @@ function WeightChip({ t }: { t: TodaySummary }) {
   return <StatChip label="Weight" icon="scale" value={value} hint={weightHint(w)} href="/log#weight" />;
 }
 
-function TodaySkeleton() {
+/** `strain` comes from the wearable alone: plan settings aren't loaded yet. */
+function TodaySkeleton({ strain, recoveryLabel }: { strain: boolean; recoveryLabel: string }) {
   return (
     <div aria-busy="true">
       <p className={styles.meta}>&nbsp;</p>
-      <div className={styles.rings}>
+      <div className={strain ? styles.rings : `${styles.rings} ${styles.ringsTwo}`}>
         <div className={styles.miniRing}>
           <MiniRing label="Sleep" value={null} max={100} display="" tone="sleep" band={null} pendingLabel="Loading" />
           <p className={styles.ringCap}>Sleep</p>
         </div>
-        <RecoveryRing score={null} band={null} pendingLabel="Loading" />
-        <div className={styles.miniRing}>
-          <MiniRing label="Strain" value={null} max={STRAIN_MAX} display="" tone="strain" band={null} pendingLabel="Loading" />
-          <p className={styles.ringCap}>Strain</p>
-        </div>
+        <RecoveryRing score={null} band={null} pendingLabel="Loading" label={recoveryLabel} />
+        {strain ? (
+          <div className={styles.miniRing}>
+            <MiniRing label="Strain" value={null} max={STRAIN_MAX} display="" tone="strain" band={null} pendingLabel="Loading" />
+            <p className={styles.ringCap}>Strain</p>
+          </div>
+        ) : null}
       </div>
       <div className={styles.chips}>
         {["HRV", "Resting HR", "Weight"].map((l) => (

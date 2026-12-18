@@ -4,7 +4,9 @@ import type { Evidence } from "@/lib/engine/rules/types";
 import type { Phase, SeasonWeek } from "@/lib/engine/season";
 import type { SwimSets } from "@/lib/engine/swim-sets";
 import { addDays, weekStart } from "@/lib/log/dates";
+import { titleCase } from "@/lib/ui/title-case";
 import { fromMeters, parseNumber, toMeters } from "@/lib/log/units";
+import type { z } from "zod";
 import { PlanSettingsInput, type PlanSettings } from "./settings";
 
 const DAYS_PER_WEEK = 7;
@@ -144,6 +146,9 @@ export const KIND_LABEL: Record<string, string> = {
   lower_leg: "Lower Leg",
   core: "Core",
   mobility: "Mobility",
+  pilates: "Pilates",
+  incline_walk: "Incline Walk",
+  stairmaster: "Stairmaster",
   rest: "Rest",
 };
 
@@ -412,6 +417,31 @@ export function weeksToRace(thisWeek: string, raceDate: string): number {
   return Math.max(0, Math.round(diff / (DAYS_PER_WEEK * MS_PER_DAY)));
 }
 
+/**
+ * The Plan page's top card. Triathlon: the phase and week, and the countdown to race day.
+ * Fitness: the week number since the season start (this week's stored index when shown), no race.
+ */
+export function weekCard(
+  settings: Pick<PlanSettings, "planKind" | "raceDate" | "seasonStart">,
+  meta: { index: number; phase: string } | null,
+  isCurrent: boolean,
+  today: string,
+): { cap: string; value: number; unit: string; line: string } {
+  if (settings.planKind === "fitness") {
+    const since = Math.floor((Date.parse(`${weekStart(today)}T00:00:00Z`) - Date.parse(`${weekStart(settings.seasonStart)}T00:00:00Z`)) / (DAYS_PER_WEEK * MS_PER_DAY));
+    const value = isCurrent && meta ? meta.index + 1 : Math.max(1, since + 1);
+    return { cap: "Fitness Plan", value, unit: value === 1 ? "Week" : "Weeks", line: `Since ${dayHeading(settings.seasonStart)}` };
+  }
+  const phaseName = meta ? (PHASE_LABEL[meta.phase as keyof typeof PHASE_LABEL] ?? titleCase(meta.phase)) : null;
+  const left = weeksToRace(weekStart(today), settings.raceDate);
+  return {
+    cap: phaseName && isCurrent && meta ? `${phaseName} · Week ${meta.index + 1}` : "Race Day",
+    value: left,
+    unit: left === 1 ? "Week to Race Day" : "Weeks to Race Day",
+    line: dayHeading(settings.raceDate),
+  };
+}
+
 // ---------------------------------------------------------------------------
 // Settings form
 // ---------------------------------------------------------------------------
@@ -485,13 +515,16 @@ export function settingsFromForm(f: FormData, current: PlanSettings): FormResult
     windows.push({ start, end });
   }
 
+  const jointStatusEarly = str(f, "jointStatus");
+  if (current.planKind === "fitness") return fitnessFromForm(f, current, windows, jointStatusEarly);
+
   const len = parseNumber(f.get("poolLength"));
   const unit = str(f, "poolUnit");
   if (len === null || Number.isNaN(len) || len <= 0 || (unit !== "yd" && unit !== "m" && unit !== "ft")) {
     return { ok: false, error: "Pool length must be a positive number in yards, meters or feet" };
   }
 
-  const jointStatus = str(f, "jointStatus");
+  const jointStatus = jointStatusEarly;
   if (!JOINT_OPTIONS.some((o) => o.value === jointStatus)) return { ok: false, error: "Choose a joint status" };
 
   const dow = (k: string) => {
@@ -538,14 +571,7 @@ export function settingsFromForm(f: FormData, current: PlanSettings): FormResult
     runRaceGoalSecPerMi: "value" in hmPace ? hmPace.value : null,
     raceWetsuit: f.get("raceWetsuit") === "on",
   });
-  if (!parsed.success) {
-    const msgs = parsed.error.issues.map((i) => {
-      if (i.code === "custom") return i.message;
-      const label = FIELD_LABEL[String(i.path[0])] ?? "A field";
-      return i.code === "invalid_format" ? `${label}: ${i.message}` : `${label} is missing or invalid`;
-    });
-    return { ok: false, error: [...new Set(msgs)].join("; ") };
-  }
+  if (!parsed.success) return { ok: false, error: formError(parsed.error.issues) };
   return {
     ok: true,
     settings: {
@@ -567,6 +593,39 @@ export function settingsFromForm(f: FormData, current: PlanSettings): FormResult
       planKind: current.planKind,
     },
   };
+}
+
+/** One readable line from the schema's issues. */
+function formError(issues: z.core.$ZodIssue[]): string {
+  const msgs = issues.map((i) => {
+    if (i.code === "custom") return i.message;
+    const label = FIELD_LABEL[String(i.path[0])] ?? "A field";
+    return i.code === "invalid_format" ? `${label}: ${i.message}` : `${label} is missing or invalid`;
+  });
+  return [...new Set(msgs)].join("; ");
+}
+
+/**
+ * A fitness plan's form shows no race fields (race date, long days, pool, half marathon,
+ * projection), so those keep their stored values; the schema then skips the race checks.
+ */
+function fitnessFromForm(f: FormData, current: PlanSettings, windows: { start: string; end: string }[], jointStatus: string): FormResult {
+  if (!JOINT_OPTIONS.some((o) => o.value === jointStatus)) return { ok: false, error: "Choose a joint status" };
+  const day = (k: string) => (str(f, k) === "" ? NaN : Number(str(f, k)));
+  const next: PlanSettings = {
+    ...current,
+    windows,
+    restDow: day("restDow"),
+    secondRestDow: str(f, "secondRestDow") === "" ? null : day("secondRestDow"),
+    jointStatus: jointStatus as PlanSettings["jointStatus"],
+    wakeTime: str(f, "wakeTime") || null,
+    painSide: (["left", "right", "both"] as const).find((s) => s === str(f, "painSide")) ?? null,
+    painMonitoring: f.get("painMonitoring") === "on",
+    liftsSince: str(f, "liftsSince") || null,
+  };
+  const parsed = PlanSettingsInput.safeParse(next);
+  if (!parsed.success) return { ok: false, error: formError(parsed.error.issues) };
+  return { ok: true, settings: next };
 }
 
 /** A stored pool length (m) shown in the owner's chosen unit, to at most 2 decimals. */

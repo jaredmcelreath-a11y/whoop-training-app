@@ -505,3 +505,18 @@ describe("dayTargets on the lose goal", () => {
     expect(trained.kcal).toBe(1703);
   });
 });
+
+describe("burn text names the wearable", () => {
+  it("initialTdee", () => {
+    const days = Array(10).fill(2300);
+    expect(initialTdee({ ...noData, whoopKcalDaily: days, sourceLabel: "Oura" }).reasons[0].text).toMatch(/^Oura average daily burn/);
+    expect(initialTdee({ ...noData, whoopKcalDaily: days }).reasons[0].text).toMatch(/^WHOOP average daily burn/);
+    expect(initialTdee({ ...noData, whoopKcalDaily: [2300], bmrKcal: 1400, sourceLabel: "Oura" }).reasons[0].text).toMatch(/^1 Oura days/);
+  });
+
+  it("plannedExerciseKcal", () => {
+    const s = [{ kind: "run" as const, durationMin: 30, intensity: "z2" as const }];
+    expect(plannedExerciseKcal(s, 60, { run: 10 }, "Oura").reasons[0].text).toContain("(Oura)");
+    expect(plannedExerciseKcal(s, 60, { run: 10 }).reasons[0].text).toContain("(WHOOP)");
+  });
+});
