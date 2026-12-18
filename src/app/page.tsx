@@ -10,6 +10,7 @@ import type { StrainTarget } from "@/lib/engine/strain-target";
 import { recoveryBand } from "@/lib/ui/recovery";
 import { weightHint } from "@/lib/ui/weight-hint";
 import { syncDue } from "@/lib/whoop/ensure-fresh";
+import { connectCopy, getWearable } from "@/lib/wearable";
 import { addDays, localDate, weekStart } from "@/lib/log/dates";
 import { Icon } from "@/components/icon";
 import { MiniRing } from "@/components/mini-ring";
@@ -21,7 +22,7 @@ import { Cap, Card, Page, PageGlow, StatChip } from "@/components/ui/ui";
 import styles from "./today.module.css";
 import { TodayFuel } from "./today-fuel";
 import { TodayTraining } from "./today-training";
-import { WhoopSync } from "./whoop-sync";
+import { WearableSync } from "./wearable-sync";
 import { LogReminder } from "./log-reminder";
 import { noonOf, parseTodayDate } from "./today-date";
 
@@ -147,9 +148,10 @@ async function TodayContent({ searchParams }: { searchParams: SearchParams }) {
       {/* These two read `date` against the real clock, so a past day never adapts or generates. */}
       <TodayTraining db={db} date={date} sessions={sessions} past={past} />
       <TodayFuel db={db} date={date} now={realNow} tz={tz} past={past} />
-      {/* A past day is read only: no WHOOP sync. Today syncs after it is shown (WhoopSync). */}
+      {/* A past day is read only: no sync. Today syncs after it is shown (WearableSync). */}
       {past ? null : (
-        <WhoopSync
+        <WearableSync
+          brand={getWearable().label}
           label={t.lastSyncedAt ? `Last synced ${formatDateTime(t.lastSyncedAt, tz)}` : "Not synced yet"}
           due={t.connection === "connected" && syncDue(t.lastSyncedAt, realNow)}
         />
@@ -159,17 +161,14 @@ async function TodayContent({ searchParams }: { searchParams: SearchParams }) {
 }
 
 function Banner({ connection }: { connection: TodaySummary["connection"] }) {
-  if (connection === "connected") return null;
-  const reconnect = connection === "needs_reconnect";
+  const wearable = getWearable();
+  const copy = connectCopy(wearable, connection);
+  if (!copy) return null;
   return (
     <div className={styles.banner} role="status">
-      <p>
-        {reconnect
-          ? "WHOOP stopped accepting this app's access. Reconnect to keep syncing."
-          : "Connect WHOOP to see your recovery, sleep and strain."}
-      </p>
-      <a href="/api/whoop/connect" className={styles.bannerButton}>
-        {reconnect ? "Reconnect WHOOP" : "Connect WHOOP"}
+      <p>{copy.message}</p>
+      <a href={wearable.connectPath} className={styles.bannerButton}>
+        {copy.button}
       </a>
     </div>
   );

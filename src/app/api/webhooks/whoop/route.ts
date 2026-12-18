@@ -1,7 +1,7 @@
 import { after, NextResponse } from "next/server";
 import { z } from "zod";
 import { getDb } from "@/db/client";
-import { getEnv } from "@/lib/env";
+import { whoopEnv } from "@/lib/env";
 import { processEvent, recordEvent, verifyWebhookRequest } from "@/lib/whoop/webhook";
 
 /**
@@ -19,7 +19,7 @@ export async function POST(req: Request) {
   const rawBody = await req.text();
   const timestamp = req.headers.get("X-WHOOP-Signature-Timestamp") ?? "";
   const signature = req.headers.get("X-WHOOP-Signature") ?? "";
-  if (!verifyWebhookRequest(rawBody, timestamp, signature, getEnv().WHOOP_CLIENT_SECRET)) {
+  if (!verifyWebhookRequest(rawBody, timestamp, signature, whoopEnv().WHOOP_CLIENT_SECRET)) {
     return new NextResponse("Invalid signature", { status: 401 });
   }
 

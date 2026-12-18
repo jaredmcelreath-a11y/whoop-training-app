@@ -62,4 +62,25 @@ describe("env", () => {
       process.env = saved;
     }
   });
+
+  describe("WEARABLE", () => {
+    const oura = {
+      OURA_CLIENT_ID: "o",
+      OURA_CLIENT_SECRET: "os",
+      OURA_REDIRECT_URI: "http://localhost:3000/api/oura/callback",
+    };
+    const noWhoop: Record<string, string | undefined> = { ...valid, WHOOP_CLIENT_ID: undefined, WHOOP_CLIENT_SECRET: undefined, WHOOP_REDIRECT_URI: undefined };
+
+    it("with WEARABLE=oura, needs the Oura vars and not the WHOOP ones", () => {
+      expect(() => parseEnv({ ...noWhoop, WEARABLE: "oura", ...oura })).not.toThrow();
+      expect(() => parseEnv({ ...noWhoop, WEARABLE: "oura" })).toThrowError(
+        /OURA_CLIENT_ID[\s\S]*OURA_CLIENT_SECRET[\s\S]*OURA_REDIRECT_URI/,
+      );
+    });
+
+    it("with WEARABLE unset or whoop, still needs the WHOOP vars", () => {
+      expect(() => parseEnv(noWhoop)).toThrowError(/WHOOP_CLIENT_ID/);
+      expect(parseEnv(valid).WEARABLE).toBe("whoop");
+    });
+  });
 });

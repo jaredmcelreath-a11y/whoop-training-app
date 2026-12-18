@@ -1,5 +1,5 @@
 import type { Db } from "@/db/client";
-import { getEnv } from "@/lib/env";
+import { whoopEnv } from "@/lib/env";
 import { loadConnection, saveConnection, setConnectionStatus } from "@/lib/whoop/connection";
 import { WHOOP_TOKEN_URL } from "@/lib/whoop/oauth";
 
@@ -42,7 +42,7 @@ function startRefresh(db: Db, conn: Connection): Promise<string> {
 }
 
 async function doRefresh(db: Db, conn: Connection): Promise<string> {
-  const env = getEnv();
+  const env = whoopEnv();
   const res = await fetch(WHOOP_TOKEN_URL, {
     method: "POST",
     signal: AbortSignal.timeout(10_000),

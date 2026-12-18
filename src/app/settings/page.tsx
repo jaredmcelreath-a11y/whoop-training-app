@@ -1,10 +1,9 @@
-import { eq } from "drizzle-orm";
 import { AppPage } from "@/components/ui/app-page";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { getDb } from "@/db/client";
-import { whoopConnection } from "@/db/schema";
+import { connectCopy, getWearable } from "@/lib/wearable";
 import { ThemePicker } from "@/components/theme-picker";
 import { requireSession } from "@/lib/auth/session";
 import { DisconnectButton } from "./disconnect-button";
@@ -23,7 +22,7 @@ export default function SettingsPage() {
         <ThemePicker />
       </section>
       <Suspense fallback={<PageSkeleton />}>
-        <WhoopSection />
+        <WearableSection />
       </Suspense>
       <Link href="/settings/nutrition" className={styles.primary}>
         Nutrition Settings
@@ -32,32 +31,23 @@ export default function SettingsPage() {
   );
 }
 
-async function WhoopSection() {
+async function WearableSection() {
   if (!(await requireSession())) redirect("/login");
-  const [row] = await getDb()
-    .select({ status: whoopConnection.status })
-    .from(whoopConnection)
-    .where(eq(whoopConnection.id, 1));
+  const wearable = getWearable();
+  const conn = await wearable.connectionStatus(getDb());
+  const copy = connectCopy(wearable, conn);
 
-  const status = !row ? "Not connected" : row.status === "connected" ? "Connected" : "Needs reconnect";
+  const status = conn === "none" ? "Not connected" : conn === "connected" ? "Connected" : "Needs reconnect";
   return (
     <section className={styles.card}>
-      <h2 className={styles.cardTitle}>WHOOP</h2>
+      <h2 className={styles.cardTitle}>{wearable.label}</h2>
       <p className={styles.sub}>Status: {status}</p>
-      {row ? (
-        <>
-          {row.status === "needs_reconnect" ? (
-            <a href="/api/whoop/connect" className={styles.primary}>
-              Reconnect WHOOP
-            </a>
-          ) : null}
-          <DisconnectButton />
-        </>
-      ) : (
-        <a href="/api/whoop/connect" className={styles.primary}>
-          Connect WHOOP
+      {copy ? (
+        <a href={wearable.connectPath} className={styles.primary}>
+          {copy.button}
         </a>
-      )}
+      ) : null}
+      {conn === "none" ? null : <DisconnectButton label={wearable.label} />}
     </section>
   );
 }

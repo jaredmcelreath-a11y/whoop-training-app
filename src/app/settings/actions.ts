@@ -3,10 +3,10 @@
 import { redirect } from "next/navigation";
 import { getDb } from "@/db/client";
 import { requireSession } from "@/lib/auth/session";
-import { disconnectWhoop } from "@/lib/whoop/disconnect";
+import { getWearable } from "@/lib/wearable";
 
 export async function disconnectAction(): Promise<void> {
   if (!(await requireSession())) redirect("/login");
-  await disconnectWhoop(getDb());
+  await getWearable().disconnect(getDb());
   redirect("/settings");
 }

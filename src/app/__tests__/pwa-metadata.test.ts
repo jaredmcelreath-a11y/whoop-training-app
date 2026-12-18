@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { metadata, viewport } from "../layout";
 
 describe("iPhone Home Screen metadata", () => {
@@ -27,5 +27,23 @@ describe("iPhone Home Screen metadata", () => {
   it("covers the notch and sets the theme colour", () => {
     expect(viewport.viewportFit).toBe("cover");
     expect(viewport.themeColor).toBe("#0b0e12");
+  });
+});
+
+describe("per-deployment name", () => {
+  it("takes the app name from APP_NAME", async () => {
+    vi.stubEnv("APP_NAME", "Daily");
+    vi.resetModules();
+    try {
+      const { default: manifest } = await import("../manifest");
+      expect(manifest().name).toBe("Daily");
+      expect(manifest().short_name).toBe("Daily");
+      const { metadata: m } = await import("../layout");
+      expect(m.title).toBe("Daily");
+      expect(m.appleWebApp).toMatchObject({ title: "Daily" });
+    } finally {
+      vi.unstubAllEnvs();
+      vi.resetModules();
+    }
   });
 });

@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { getEnv } from "@/lib/env";
+import { whoopEnv } from "@/lib/env";
 
 export const WHOOP_AUTH_URL = "https://api.prod.whoop.com/oauth/oauth2/auth";
 export const WHOOP_TOKEN_URL = "https://api.prod.whoop.com/oauth/oauth2/token";
@@ -20,7 +20,7 @@ export function makeState(): string {
 }
 
 export function buildAuthorizeUrl(state: string): string {
-  const env = getEnv();
+  const env = whoopEnv();
   const u = new URL(WHOOP_AUTH_URL);
   u.searchParams.set("response_type", "code");
   u.searchParams.set("client_id", env.WHOOP_CLIENT_ID);
@@ -34,7 +34,7 @@ export async function exchangeCode(
   code: string,
   now: Date = new Date(),
 ): Promise<TokenSet> {
-  const env = getEnv();
+  const env = whoopEnv();
   const res = await fetch(WHOOP_TOKEN_URL, {
     method: "POST",
     signal: AbortSignal.timeout(10_000),

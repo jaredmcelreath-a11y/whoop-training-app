@@ -1,6 +1,7 @@
 import { and, desc, eq, gte, isNotNull, lte } from "drizzle-orm";
 import type { Db } from "@/db/client";
-import { cycles, recoveries, sleeps, syncState, whoopConnection } from "@/db/schema";
+import { cycles, recoveries, sleeps, syncState } from "@/db/schema";
+import { getWearable, type Wearable } from "@/lib/wearable";
 import { getWeightTrend } from "@/lib/log/body";
 
 export type TodaySummary = {
@@ -58,12 +59,14 @@ export function startOfLocalDay(at: Date, tz: string): Date {
  * Records that are not SCORED yield null values, never 0. A latest cycle with
  * no recovery row yet reads as PENDING_SCORE.
  */
-export async function getTodaySummary(db: Db, now: Date, tz: string): Promise<TodaySummary> {
-  const [conn] = await db
-    .select({ status: whoopConnection.status })
-    .from(whoopConnection)
-    .where(eq(whoopConnection.id, 1));
-  const [sync] = await db.select().from(syncState).where(eq(syncState.key, "whoop"));
+export async function getTodaySummary(
+  db: Db,
+  now: Date,
+  tz: string,
+  wearable: Wearable = getWearable(),
+): Promise<TodaySummary> {
+  const connection = await wearable.connectionStatus(db);
+  const [sync] = await db.select().from(syncState).where(eq(syncState.key, wearable.syncKey));
 
   const [cycle] = await db
     .select()
@@ -124,7 +127,7 @@ export async function getTodaySummary(db: Db, now: Date, tz: string): Promise<To
     : [];
 
   return {
-    connection: conn ? conn.status : "none",
+    connection,
     recovery: cycle
       ? {
           score: recScored ? latestRec.recoveryScore : null,

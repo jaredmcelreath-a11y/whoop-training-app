@@ -1,9 +1,10 @@
 import type { MetadataRoute } from "next";
+import { appConfig } from "@/lib/app-config";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "Seventy3",
-    short_name: "Seventy3",
+    name: appConfig().name,
+    short_name: appConfig().name,
     description: "Personal training dashboard built on WHOOP data.",
     start_url: "/",
     display: "standalone",

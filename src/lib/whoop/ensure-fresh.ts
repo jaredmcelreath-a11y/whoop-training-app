@@ -5,7 +5,8 @@ import { loadConnection } from "@/lib/whoop/connection";
 import { syncRecent } from "@/lib/whoop/sync";
 import { WhoopReconnectRequired } from "@/lib/whoop/tokens";
 
-export type FreshResult = "synced" | "fresh" | "disconnected";
+export type { FreshResult } from "@/lib/wearable/types";
+import type { FreshResult } from "@/lib/wearable/types";
 
 /** A sync older than this many minutes is pulled again when the app opens. */
 export const SYNC_MAX_AGE_MIN = 30;
