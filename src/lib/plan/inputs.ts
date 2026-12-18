@@ -49,7 +49,7 @@ export function whoopKind(sport: string | null): LinkKind | null {
 const ENDURANCE_SPORTS = [...new Set(ENDURANCE_KINDS.flatMap(whoopSports))];
 
 /** A logged activity's time span. */
-export type Span = { kind: LinkKind; start: Date; end: Date };
+export type Span = { kind: LinkKind | "incline_walk" | "stairmaster"; start: Date; end: Date };
 /**
  * True when a WHOOP workout overlaps a logged activity of its own kind. Such a workout is the same
  * session recorded twice (just not linked), so it is neither counted nor used for completion.
@@ -58,7 +58,7 @@ export function overlapsLogged(w: { sport: string | null; start: Date; end: Date
   const kind = whoopKind(w.sport);
   return logged.some((l) => l.kind === kind && w.start < l.end && l.start < w.end);
 }
-const cardioSpan = (c: { kind: LinkKind; startedAt: Date; durationS: number }): Span => ({
+const cardioSpan = (c: { kind: Span["kind"]; startedAt: Date; durationS: number }): Span => ({
   kind: c.kind,
   start: c.startedAt,
   end: new Date(c.startedAt.getTime() + c.durationS * 1000),

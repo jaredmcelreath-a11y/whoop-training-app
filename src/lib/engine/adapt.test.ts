@@ -566,6 +566,7 @@ const SETTINGS: PlanSettings = {
   wakeTime: null,
   painSide: null,
   poolUnit: "yd", startSwimSecPer100Yd: null, startRunSecPerMi: null, startBikeMph: null, goalSec: null, painMonitoring: true, liftsSince: null, runRaceDate: null, runRaceGoalSecPerMi: null, raceWetsuit: false,
+  planKind: "triathlon",
 };
 const WEEKS: PlannedSessionDraft[][] = [
   buildWeek({
@@ -708,5 +709,43 @@ describe("adapt: monotonic", () => {
         expect(o.adjusted).toBe(false);
       });
     }
+  });
+});
+
+describe("adapt: fitness kinds", () => {
+  const walk = () => s({ kind: "incline_walk", title: "Incline walk 20 min", durationMin: 20, intensity: "z2" });
+  const stair = () => s({ kind: "stairmaster", title: "Stairmaster 25 min", durationMin: 25, intensity: "z2" });
+  const pilates = () => s({ kind: "pilates", title: "Pilates 50 min", durationMin: 50, intensity: "easy" });
+  const red = () => readiness(day({ recoveryScore: COLOR.yellow - 1 }));
+
+  it("red: fitness cardio goes easy and capped; Pilates stays", () => {
+    const out = adapt([walk(), stair(), pilates()], red()).sessions;
+    expect(out[1]).toMatchObject({ kind: "stairmaster", intensity: "z1", durationMin: Math.min(25, RED.maxMin), adjusted: true });
+    expect(out[1].title).toBe(`Stairmaster ${Math.min(25, RED.maxMin)} min`);
+    expect(out[1].reasons[0].ruleId).toBe("recovery.redSwap");
+    expect(out[2]).toMatchObject({ kind: "pilates", durationMin: 50, adjusted: false });
+  });
+
+  it("yellow: fitness cardio keeps its full length", () => {
+    const out = adapt([walk(), stair()], readiness(day({ recoveryScore: COLOR.green - 1 }))).sessions;
+    expect(out.map((x) => [x.durationMin, x.intensity, x.adjusted])).toEqual([
+      [20, "z2", false],
+      [25, "z2", false],
+    ]);
+    expect(out[0].reasons.map((r) => r.ruleId)).toEqual(["recovery.yellowScale"]);
+  });
+
+  it("low streak cuts fitness cardio like endurance", () => {
+    const low = readiness(day({ recoveryScore: COLOR.green, recentScores: Array(LOW.days).fill(COLOR.yellow - 1) }));
+    expect(low.lowStreak).toBe(true);
+    expect(adapt([stair()], low).sessions[0].durationMin).toBe(Math.round(25 * LOW.volumeFactor));
+  });
+
+  it("a pain hold makes Pilates optional", () => {
+    const held = readiness(day({ pain: KNEE }));
+    expect(held.painHold).not.toBeNull();
+    const out = applyPainHold([pilates()], held).sessions;
+    expect(out[0].details.optional).toBe(true);
+    expect(out[0].adjusted).toBe(true);
   });
 });

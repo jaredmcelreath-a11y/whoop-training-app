@@ -535,7 +535,7 @@ export function buildTimeline(i: TimelineInput): TimelineItem[] {
 /** A workout that actually happened (logged in the app or recorded by WHOOP). */
 export type ActualWorkout = {
   startHHMM: string;
-  sport: "swim" | "bike" | "run" | "strength" | null;
+  sport: "swim" | "bike" | "run" | "strength" | "incline_walk" | "stairmaster" | null;
   title: string;
   durationMin: number;
   source: "app" | "whoop";

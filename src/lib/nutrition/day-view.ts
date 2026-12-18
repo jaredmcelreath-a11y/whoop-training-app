@@ -92,7 +92,7 @@ export async function sleepAnchorInputs(
   };
 }
 
-const CARDIO_TITLE = { run: "Run", bike: "Bike", swim: "Swim" } as const;
+const CARDIO_TITLE = { run: "Run", bike: "Bike", swim: "Swim", incline_walk: "Incline walk", stairmaster: "Stairmaster" } as const;
 const minutesBetween = (a: Date, b: Date) => Math.round((b.getTime() - a.getTime()) / 60_000);
 const clock = (at: Date, tz: string) => toZonedLocal(at, tz).slice(11, 16);
 

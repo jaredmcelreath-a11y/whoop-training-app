@@ -212,6 +212,17 @@ const ACSM_2009: Citation = {
   evidence: "consensus",
 };
 
+const GARBER_2011: Citation = {
+  authors: "Garber CE, Blissmer B, Deschenes MR, Franklin BA, Lamonte MJ, Lee IM, Nieman DC, Swain DP",
+  year: 2011,
+  title:
+    "American College of Sports Medicine position stand. Quantity and quality of exercise for developing and maintaining cardiorespiratory, musculoskeletal, and neuromotor fitness in apparently healthy adults: guidance for prescribing exercise",
+  venue: "Med Sci Sports Exerc 43(7):1334-59",
+  url: "https://doi.org/10.1249/MSS.0b013e318213fefb",
+  doi: "10.1249/MSS.0b013e318213fefb",
+  evidence: "consensus",
+};
+
 const ACSM_2026: Citation = {
   authors:
     "Currier BS, D'Souza AC, Singh MAF, Lowisz CV, Rawson ES, Schoenfeld BJ, Smith-Ryan AE, Steen JP, Thomas GA, Triplett NT, Washington TA, Werner TJ, Phillips SM",
@@ -546,6 +557,14 @@ type JointStatusParams = {
   restricted: { run: boolean; plyo: boolean };
 };
 type LowerLegParams = { sessionsPerWeek: number; tibialisSets: number; soleusSets: number; gastrocSets: number };
+type FitnessCardioParams = {
+  startMin: { incline_walk: number; stairmaster: number };
+  stepMin: number;
+  everyWeeks: number;
+  minCompletion: number;
+  maxMin: { incline_walk: number; stairmaster: number };
+};
+type FitnessWeekParams = { liftsPerWeek: number; pilatesMin: number; fullWeekDays: number };
 type WeekTemplateParams = {
   sessionsPerWeek: { swim: Range; bike: Range; run: Range };
   typicalSessionMin: { swim: number; bike: number; run: number };
@@ -606,7 +625,7 @@ type TimelineParams = {
   eveningSupplementsBeforeBedMin: number;
   morningLightAfterWakeMin: number;
 };
-type ExerciseKind = "swim" | "bike" | "run" | "strength" | "lower_leg" | "core" | "mobility";
+type ExerciseKind = "swim" | "bike" | "run" | "strength" | "lower_leg" | "core" | "mobility" | "incline_walk" | "stairmaster" | "pilates";
 type ExerciseKcalParams = {
   defaultMet: Record<ExerciseKind, number>;
   kcalPerMetKgHour: number;
@@ -1855,6 +1874,38 @@ export const RULES = deepFreeze({
       "Every value here is coaching practice, not a tested number: the session counts, the 40% long-session share (60% with 2 sessions, so the long one is clearly longer), the build-phase growth of the long ride and run (peaks near 3 h and 1 h 40 min, in line with common half-Ironman plans rather than a study), rounding swims and rides to 5 min (runs keep whole minutes, since their 10% steps are smaller), typical session lengths, the shortest worthwhile quality block, the minimum warm-up and cool-down and the cap on a session's hard share, strength, lower-leg and core durations, the walk-run progression and the strides. The volume caps (volume.*) and intensity.distribution still bound the week.",
   }),
 
+  "fitness.week": rule<FitnessWeekParams>({
+    id: "fitness.week",
+    area: "week",
+    statement:
+      "3 lifts a week (Upper A, Lower, Upper B) as evenly spaced as the rest days allow, with Lower in the middle and an incline walk after each upper lift. The Stairmaster avoids the days next to Lower when another day is free, and Pilates (50 min) takes another day. With fewer than 5 training days, the Stairmaster goes first, then Pilates.",
+    why: "Spaced lifts give each muscle group time to recover, and her legs stay fresh for the Lower day.",
+    params: { liftsPerWeek: 3, pilatesMin: 50, fullWeekDays: 5 },
+    evidence: "practice",
+    citations: [ctx(ACSM_2026)],
+    caveat:
+      "The fitness plan's fixed week is coaching practice chosen with the owner, not a tested layout. ACSM's position stand supports training each muscle group about twice a week; the order of the other sessions is a judgment call.",
+  }),
+
+  "fitness.cardio": rule<FitnessCardioParams>({
+    id: "fitness.cardio",
+    area: "week",
+    statement:
+      "Incline walks start at 20 min and the Stairmaster at 25 min. After 6 weeks with at least 90% of those sessions done, each grows by 5 min, at most once every 6 weeks, up to 30 and 35 min.",
+    why: "Steady cardio helps fat loss and health; it grows only while she keeps up, and slowly.",
+    params: {
+      startMin: { incline_walk: 20, stairmaster: 25 },
+      stepMin: 5,
+      everyWeeks: 6,
+      minCompletion: 0.9,
+      maxMin: { incline_walk: 30, stairmaster: 35 },
+    },
+    evidence: "practice",
+    citations: [ctx(GARBER_2011)],
+    caveat:
+      "ACSM advises raising cardio gradually; the 6-week cadence and the 90% bar are this app's slower choice, at the owner's request. Sessions count as done when logged, matched to a wearable workout or checked off.",
+  }),
+
   "week.swimSets": rule<SwimSetsParams>({
     id: "week.swimSets",
     area: "week",
@@ -2194,7 +2245,18 @@ export const RULES = deepFreeze({
       "Planned exercise calories = planned minutes x your median WHOOP kcal per minute for that sport, from at least 3 workouts in the last 90 days. Without that history, a standard MET value is used (1 MET is about 1 kcal per kg per hour).",
     why: "Your own workout history fits you best; standard tables cover sports with no history yet.",
     params: {
-      defaultMet: { swim: 5.8, bike: 7.0, run: 7.5, strength: 3.5, lower_leg: 3.0, core: 2.8, mobility: 2.3 },
+      defaultMet: {
+        swim: 5.8,
+        bike: 7.0,
+        run: 7.5,
+        strength: 3.5,
+        lower_leg: 3.0,
+        core: 2.8,
+        mobility: 2.3,
+        incline_walk: 8.0,
+        stairmaster: 9.0,
+        pilates: 3.0,
+      },
       kcalPerMetKgHour: 1,
       historyMinWorkouts: 3,
       historyLookbackDays: 90,

@@ -3,17 +3,21 @@
 import { useActionState, useState } from "react";
 import { keepInputOnSubmit } from "@/components/keep-input";
 import { PAIN_AREAS } from "@/lib/log/validate";
+import type { CardioPageKind } from "@/lib/plan/today-view";
 import base from "../strength/strength.module.css";
 import { logAfterRunPain, logCardio, type AfterRunState, type CardioState } from "./actions";
 import styles from "./cardio.module.css";
 
-type Kind = "run" | "bike" | "swim";
-const KINDS: { kind: Kind; label: string }[] = [
-  { kind: "run", label: "Run" },
-  { kind: "bike", label: "Bike" },
-  { kind: "swim", label: "Swim" },
-];
-const UNITS: Record<Kind, string[]> = { run: ["mi", "km"], bike: ["mi", "km"], swim: ["yd", "m", "ft", "mi"] };
+type Kind = CardioPageKind;
+const LABEL: Record<Kind, string> = { run: "Run", bike: "Bike", swim: "Swim", incline_walk: "Incline walk", stairmaster: "Stairmaster" };
+const UNITS: Record<Kind, string[]> = {
+  run: ["mi", "km"],
+  bike: ["mi", "km"],
+  swim: ["yd", "m", "ft", "mi"],
+  incline_walk: ["mi", "km"],
+  stairmaster: ["mi"],
+};
+const TRIATHLON_KINDS: Kind[] = ["run", "bike", "swim"];
 
 function Status({ state, pending }: { state: { ok?: true; error?: string }; pending: boolean }) {
   if (pending) return null;
@@ -40,9 +44,12 @@ export function CardioForm({
   initialKind = "run",
   defaultDurationMin,
   askPain = true,
+  kinds = TRIATHLON_KINDS,
 }: {
   defaultStart: string;
   initialKind?: Kind;
+  /** The kinds offered, in order; a fitness plan adds incline walk and Stairmaster first. */
+  kinds?: Kind[];
   defaultDurationMin?: number;
   /** Plan Settings pain monitoring: off skips the after-run pain question. */
   askPain?: boolean;
@@ -64,7 +71,7 @@ export function CardioForm({
       >
         <fieldset className={styles.segmented}>
           <legend className={base.srOnly}>Kind</legend>
-          {KINDS.map((k) => (
+          {kinds.map((kind_) => ({ kind: kind_, label: LABEL[kind_] })).map((k) => (
             <label key={k.kind} className={styles.segment}>
               <input
                 type="radio"
@@ -108,32 +115,36 @@ export function CardioForm({
               required
             />
           </label>
-          <label className={styles.field}>
-            <span className={styles.label}>Distance</span>
-            <input
-              name="distance"
-              type="text"
-              inputMode="decimal"
-              autoComplete="off"
-              placeholder={kind === "swim" ? "1500" : "3.1"}
-              className={base.input}
-            />
-          </label>
-          <label className={styles.field}>
-            <span className={styles.label}>Unit</span>
-            <select
-              name="unit"
-              value={unit}
-              onChange={(e) => setUnit(e.target.value)}
-              className={base.select}
-            >
-              {UNITS[kind].map((u) => (
-                <option key={u} value={u}>
-                  {u}
-                </option>
-              ))}
-            </select>
-          </label>
+          {kind === "stairmaster" ? null : (
+            <>
+              <label className={styles.field}>
+                <span className={styles.label}>Distance</span>
+                <input
+                  name="distance"
+                  type="text"
+                  inputMode="decimal"
+                  autoComplete="off"
+                  placeholder={kind === "swim" ? "1500" : "3.1"}
+                  className={base.input}
+                />
+              </label>
+              <label className={styles.field}>
+                <span className={styles.label}>Unit</span>
+                <select
+                  name="unit"
+                  value={unit}
+                  onChange={(e) => setUnit(e.target.value)}
+                  className={base.select}
+                >
+                  {UNITS[kind].map((u) => (
+                    <option key={u} value={u}>
+                      {u}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </>
+          )}
         </div>
 
         {kind === "swim" ? (
@@ -163,7 +174,7 @@ export function CardioForm({
             />
           </label>
         ) : null}
-        {kind === "run" && indoor ? (
+        {(kind === "run" && indoor) || kind === "incline_walk" ? (
           <label className={styles.field}>
             <span className={styles.label}>Incline (%)</span>
             <input

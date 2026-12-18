@@ -186,8 +186,9 @@ values that nothing reads when the kind is fitness. The triathlon path is untouc
 | Pilates | Pilates | 50 min |
 
 With rest on Thursday and Sunday, the expected placement is:
-Mon Upper A + walk · Tue Stairmaster · Wed Lower · Thu rest · Fri Upper B + walk · Sat Pilates ·
-Sun rest.
+Mon Upper A + walk · Tue Pilates · Wed Lower · Thu rest · Fri Upper B + walk · Sat Stairmaster ·
+Sun rest. (The owner chose this on 2026-12-18 over an earlier table that put the Stairmaster on
+Tuesday, the day before Lower, which rule 2 below forbids when Saturday is free.)
 
 **Placement rules** (new pure function `buildFitnessWeek`, its own test file):
 1. Lifts on three non-rest days, as evenly spaced as the rest days allow; Lower in the middle.

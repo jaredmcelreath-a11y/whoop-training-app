@@ -28,16 +28,19 @@ export const SetInput = z.object({
 });
 export type SetInput = z.infer<typeof SetInput>;
 
-const MAX_METERS = { swim: 10_000, run: 100_000, bike: 400_000 } as const;
+const MAX_METERS = { swim: 10_000, run: 100_000, bike: 400_000, incline_walk: 50_000, stairmaster: 0 } as const;
 const KIND_UNITS = {
   swim: ["yd", "m", "ft", "mi"],
   run: ["mi", "km"],
   bike: ["mi", "km"],
+  incline_walk: ["mi", "km"],
+  // A Stairmaster session has no distance; the unit is a placeholder.
+  stairmaster: ["mi"],
 } as const;
 
 export const CardioInput = z
   .object({
-    kind: z.enum(["swim", "run", "bike"]),
+    kind: z.enum(["swim", "run", "bike", "incline_walk", "stairmaster"]),
     startedAt: z.iso.datetime({ offset: true }),
     durationMin: num(1, 600),
     distance: z.number().positive().nullable(),

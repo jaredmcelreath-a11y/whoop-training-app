@@ -20,8 +20,9 @@ import { dayType, strainTarget, type DayType, type StrainTarget } from "@/lib/en
 import { buildProgress, runFocusWeek, seasonCalendar, weeklyTargets, type SeasonCalendar, type WeeklyTargets } from "@/lib/engine/season";
 import { PLYO, prescribe, suggestLoad, TEMPLATES, type History, type Prescription, type TemplateItem } from "@/lib/engine/strength";
 import { buildWeek, type PlannedSessionDraft, type StrengthTemplate } from "@/lib/engine/week";
+import { buildFitnessWeek, fitnessCardioMin, type FitnessCardioKind } from "@/lib/engine/week-fitness";
 import { addDays, localDate, noonOf, weekStart as weekStartOf, zonedLocalToUtc } from "@/lib/log/dates";
-import type { LinkKind } from "@/lib/log/link-whoop";
+import { PLAN_SPORTS, type LinkKind } from "@/lib/log/link-whoop";
 import { NO_PLAN, ensureExercisesByName, exerciseIncrements, lastTime, startOrResumeSession } from "@/lib/log/strength";
 import {
   loadDayInputs,
@@ -40,6 +41,12 @@ import { getPlanSettings, type PlanSettings } from "./settings";
 const DAYS_PER_WEEK = 7;
 const MS_PER_DAY = 86_400_000;
 const LINK_KINDS: LinkKind[] = ["swim", "bike", "run", "strength"];
+/** Fitness plan kinds that a cardio entry (walks, Stairmaster) or a wearable workout completes. */
+type PlanKind = keyof typeof PLAN_SPORTS;
+const PLAN_KINDS = Object.keys(PLAN_SPORTS) as PlanKind[];
+type CompleteKind = LinkKind | PlanKind;
+const isPlanKind = (k: string): k is PlanKind => (PLAN_KINDS as string[]).includes(k);
+const FITNESS_CARDIO: FitnessCardioKind[] = ["incline_walk", "stairmaster"];
 const LIFT_KINDS = new Set(["strength", "lower_leg", "core"]);
 const STRENGTH_REF = "strength:";
 const WHOOP_REF = "whoop:";
@@ -230,6 +237,169 @@ async function generateWeek(
   });
 }
 
+/**
+ * A fitness plan's week (plan_kind = 'fitness'): buildFitnessWeek with this week's cardio minutes
+ * (fitness.cardio, from her stored sessions before the week and today) and strength
+ * prescriptions. No season calendar: weeks run on from the week of seasonStart, with no phases,
+ * recovery weeks or taper. [] for a week before that.
+ */
+async function generateFitnessWeek(db: Db, ws: string, settings: PlanSettings, today: string, now: Date): Promise<Insert[]> {
+  const first = weekStartOf(settings.seasonStart);
+  if (ws < first) return [];
+  const before = ws < today ? ws : today;
+  const cardioMin = {} as Record<FitnessCardioKind, number>;
+  for (const kind of FITNESS_CARDIO) {
+    const past = await db
+      .select({ localDate: plannedSessions.localDate, durationMin: plannedSessions.durationMin, status: plannedSessions.status, completedRef: plannedSessions.completedRef })
+      .from(plannedSessions)
+      .where(and(eq(plannedSessions.kind, kind), lt(plannedSessions.localDate, before)))
+      .orderBy(asc(plannedSessions.localDate), asc(plannedSessions.slot));
+    cardioMin[kind] = fitnessCardioMin(
+      kind,
+      past.map((p) => ({ localDate: p.localDate, durationMin: p.durationMin, done: p.status === "done" || p.completedRef !== null })),
+      ws,
+    );
+  }
+  const drafts = buildFitnessWeek({ weekStart: ws, settings, cardioMin });
+  const allItems = drafts.flatMap((d) => itemsFor(d) ?? []);
+  const hist = allItems.length ? await strengthHistory(db, allItems) : new Map<string, History>();
+  const increments = allItems.length ? await exerciseIncrements(db) : new Map<string, number>();
+  const index = Math.round((Date.parse(`${ws}T00:00:00Z`) - Date.parse(`${first}T00:00:00Z`)) / (DAYS_PER_WEEK * MS_PER_DAY));
+  const meta: WeekMeta = { index, phase: "fitness", recovery: false, gainPhase: false };
+  return drafts.map((d) => {
+    const items = itemsFor(d);
+    const details: Record<string, unknown> = { ...d.details, week: meta };
+    if (items) {
+      details.prescription = prescribe(items, hist, { recoveryWeek: false, taper: false, jointStatus: settings.jointStatus }, increments);
+    }
+    return { ...d, details, weekStart: ws, generatedAt: now };
+  });
+}
+
+/**
+ * Refills a fitness week's days ≥ from (≤ until) that have no rows left, after replaceFrom deleted
+ * them. Plans only what the week is still missing (lift templates not kept, then a Stairmaster and a
+ * Pilates if none is kept), placed on the free training days left (not rest days): lifts first,
+ * spread out from the lifts already kept, then the Stairmaster off the day after a Lower, then
+ * Pilates. Each item keeps its fresh draft (prescription, minutes); an upper lift keeps its walk.
+ * What does not fit is dropped, lifts last. Every other refilled day gets a rest row.
+ */
+async function refillFitnessWeek(
+  db: Db,
+  ws: string,
+  from: string,
+  until: string | null,
+  settings: PlanSettings,
+  today: string,
+  now: Date,
+): Promise<number> {
+  const drafts = await generateFitnessWeek(db, ws, settings, today, now);
+  if (!drafts.length) return 0;
+  const kept = await rowsOfWeek(db, ws);
+  const templateOf = (r: { kind: string; details: unknown }) =>
+    r.kind === "strength"
+      ? (r.details as { template?: StrengthTemplate }).template
+      : undefined;
+  const dayIdx = (d: string) =>
+    Math.round(
+      (Date.parse(`${d}T00:00:00Z`) - Date.parse(`${ws}T00:00:00Z`)) /
+        MS_PER_DAY,
+    );
+  const keptDates = new Set(kept.map((r) => r.localDate));
+  const fill = Array.from({ length: DAYS_PER_WEEK }, (_, i) =>
+    addDays(ws, i),
+  ).filter(
+    (d) => d >= from && (until === null || d <= until) && !keptDates.has(d),
+  );
+  const rest = new Set(
+    [settings.restDow, settings.secondRestDow].filter(
+      (x): x is number => x !== null,
+    ),
+  );
+  const free = fill.filter((d) => !rest.has(dayIdx(d)));
+
+  const keptTemplates = new Set(kept.map(templateOf).filter(Boolean));
+  const missingLifts = (
+    ["upperA", "lower", "upperB"] as StrengthTemplate[]
+  ).filter((t) => !keptTemplates.has(t));
+  const keptLiftIdx = kept
+    .filter((r) => r.kind === "strength")
+    .map((r) => dayIdx(r.localDate));
+  // Lift days: the free days whose minimum gap to each other and to kept lifts (wrapping the week) is largest.
+  const minGap = (days: number[]) => {
+    const all = [...new Set([...days, ...keptLiftIdx])].sort((a, b) => a - b);
+    if (all.length < 2) return DAYS_PER_WEEK;
+    return Math.min(
+      ...all.map((d, k) =>
+        k + 1 < all.length ? all[k + 1] - d : DAYS_PER_WEEK - d + all[0],
+      ),
+    );
+  };
+  const n = Math.min(missingLifts.length, free.length);
+  let best: string[] = [];
+  let bestGap = -1;
+  const pick = (start: number, chosen: string[]) => {
+    if (chosen.length === n) {
+      const g = minGap(chosen.map(dayIdx));
+      if (g > bestGap) [best, bestGap] = [chosen, g];
+      return;
+    }
+    for (let k = start; k < free.length; k++) pick(k + 1, [...chosen, free[k]]);
+  };
+  pick(0, []);
+  const place = new Map<string, Insert[]>();
+  const draftFor = (pred: (r: Insert) => boolean) => drafts.find(pred);
+  best.forEach((date, k) => {
+    const t = missingLifts[k];
+    const lift = draftFor((r) => templateOf(r) === t)!;
+    const walk =
+      t === "lower"
+        ? undefined
+        : draftFor(
+            (r) => r.kind === "incline_walk" && r.localDate === lift.localDate,
+          );
+    place.set(
+      date,
+      [lift, ...(walk ? [walk] : [])].map((r) => ({ ...r, localDate: date })),
+    );
+  });
+  const lowerIdx = [...kept, ...[...place.values()].flat()]
+    .filter((r) => templateOf(r) === "lower")
+    .map((r) => dayIdx(r.localDate));
+  const open = () => free.filter((d) => !place.has(d));
+  const keptKinds = new Set(kept.map((r) => r.kind));
+  for (const kind of ["stairmaster", "pilates"] as const) {
+    if (keptKinds.has(kind)) continue;
+    const draft = draftFor((r) => r.kind === kind);
+    const days = open();
+    const date =
+      (kind === "stairmaster"
+        ? days.find((d) => !lowerIdx.some((l) => Math.abs(dayIdx(d) - l) === 1))
+        : undefined) ?? days[0];
+    if (draft && date) place.set(date, [{ ...draft, localDate: date }]);
+  }
+  const week = (drafts[0].details as { week: WeekMeta }).week;
+  const rows: Insert[] = fill.flatMap((date) =>
+    (
+      place.get(date) ?? [
+        {
+          localDate: date,
+          slot: 0,
+          kind: "rest",
+          title: "Rest",
+          durationMin: 0,
+          intensity: "easy",
+          details: { week },
+          ruleIds: ["fitness.week"],
+          weekStart: ws,
+          generatedAt: now,
+        } as Insert,
+      ]
+    ).map((r, slot) => ({ ...r, slot })),
+  );
+  return insertRows(db, rows);
+}
+
 async function insertRows(db: Db, rows: Insert[]): Promise<number> {
   if (!rows.length) return 0;
   const inserted = await db
@@ -282,8 +452,13 @@ async function replaceFrom(
   if (!deleted.length) return { deleted: 0, created: 0 };
 
   const settings = await getPlanSettings(db, now, tz);
-  const cal = seasonCalendar(settings);
   const weeks = [...new Set(deleted.map((d) => d.weekStart))].sort();
+  if (settings.planKind === "fitness") {
+    let made = 0;
+    for (const ws of weeks) made += await refillFitnessWeek(db, ws, from, until, settings, today, now);
+    return { deleted: deleted.length, created: made };
+  }
+  const cal = seasonCalendar(settings);
   let created = 0;
   const { walkRunWeeks } = RULES["volume.run"].params;
   for (const ws of weeks) {
@@ -341,7 +516,10 @@ export async function ensureWeek(db: Db, weekStart: string, now: Date, tz: strin
     return deleted + created > 0;
   }
   const settings = await getPlanSettings(db, now, tz);
-  const rows = await generateWeek(db, weekStart, settings, seasonCalendar(settings), today, tz, now);
+  const rows =
+    settings.planKind === "fitness"
+      ? await generateFitnessWeek(db, weekStart, settings, today, now)
+      : await generateWeek(db, weekStart, settings, seasonCalendar(settings), today, tz, now);
   return (await insertRows(db, rows)) > 0;
 }
 
@@ -417,12 +595,15 @@ async function dayActivities(db: Db, date: string, tz: string): Promise<DayActiv
 const forPlan = (l: { planRef: string | null }) => l.planRef !== null && l.planRef !== NO_PLAN;
 
 /** The refs of `a` that can complete a session of `kind`: logs of that kind first, then WHOOP. */
-function activityRefs(a: DayActivities, kind: LinkKind): string[] {
+function activityRefs(a: DayActivities, kind: CompleteKind): string[] {
+  const sports = isPlanKind(kind) ? PLAN_SPORTS[kind] : whoopSports(kind);
   return [
     ...(kind === "strength"
       ? a.lifts.filter((l) => !forPlan(l)).map((l) => `strength:${l.id}`)
-      : a.cardio.filter((c) => c.kind === kind).map((c) => `cardio:${c.id}`)),
-    ...a.whoopFree.filter((w) => w.sport !== null && whoopSports(kind).includes(w.sport)).map((w) => `whoop:${w.id}`),
+      : kind === "pilates"
+        ? []
+        : a.cardio.filter((c) => c.kind === kind).map((c) => `cardio:${c.id}`)),
+    ...a.whoopFree.filter((w) => w.sport !== null && sports.includes(w.sport)).map((w) => `whoop:${w.id}`),
   ];
 }
 
@@ -451,15 +632,16 @@ export async function markCompletion(db: Db, date: string, tz: string): Promise<
   // A manual check is open too: a matching activity upgrades it to a real ref.
   const day = await rowsOfDay(db, date);
   const rows = day.filter((r) => (r.status === "planned" || r.completedManual) && r.completedRef === null);
-  const open = rows.filter((r) => (LINK_KINDS as string[]).includes(r.kind));
+  const open = rows.filter((r) => (LINK_KINDS as string[]).includes(r.kind) || isPlanKind(r.kind));
   // A lift WHOOP checked off stays open to the workout logged for it.
   const openLifts = [...rows, ...day.filter(whoopChecked)].filter((r) => LIFT_KINDS.has(r.kind));
   if (!open.length && !openLifts.length) return 0;
 
   const acts = await dayActivities(db, date, tz);
-  const candidates = (kind: LinkKind) => activityRefs(acts, kind);
+  const candidates = (kind: CompleteKind) => activityRefs(acts, kind);
   const targeted = acts.lifts.filter(forPlan).map((l) => ({ ref: `strength:${l.id}`, sessionId: l.planRef as string }));
-  const all = [...new Set([...LINK_KINDS.flatMap(candidates), ...targeted.map((t) => t.ref)])];
+  const openPlanKinds = PLAN_KINDS.filter((k) => open.some((r) => r.kind === k));
+  const all = [...new Set([...LINK_KINDS.flatMap(candidates), ...openPlanKinds.flatMap(candidates), ...targeted.map((t) => t.ref)])];
   const used = await usedRefs(db, all);
 
   const pairs: { id: string; ref: string }[] = [];
@@ -470,7 +652,7 @@ export async function markCompletion(db: Db, date: string, tz: string): Promise<
   }
   for (const s of open) {
     if (pairs.some((p) => p.id === s.id)) continue;
-    const ref = candidates(s.kind as LinkKind).find((c) => !used.has(c));
+    const ref = candidates(s.kind as CompleteKind).find((c) => !used.has(c));
     if (!ref) continue;
     pairs.push({ id: s.id, ref });
     used.add(ref);

@@ -20,6 +20,13 @@ beforeEach(async () => {
 });
 
 describe("getPlanSettings", () => {
+  it("defaults planKind to triathlon and reads fitness", async () => {
+    expect((await getPlanSettings(db, NOW, TZ)).planKind).toBe("triathlon");
+    await db.update(planSettings).set({ planKind: "fitness" });
+    expect((await getPlanSettings(db, NOW, TZ)).planKind).toBe("fitness");
+    await db.update(planSettings).set({ planKind: "triathlon" });
+  });
+
   it("creates defaults on first call and is stable after", async () => {
     const a = await getPlanSettings(db, NOW, TZ);
     expect(a).toMatchObject({

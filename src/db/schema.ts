@@ -209,7 +209,7 @@ export const strengthSets = pgTable("strength_sets", {
 
 export const cardioEntries = pgTable("cardio_entries", {
   id: id(),
-  kind: text("kind", { enum: ["run", "bike", "swim"] }).notNull(),
+  kind: text("kind", { enum: ["run", "bike", "swim", "incline_walk", "stairmaster"] }).notNull(),
   startedAt: ts("started_at").notNull(),
   localDate: day("local_date").notNull(),
   durationS: integer("duration_s").notNull(),
@@ -337,7 +337,11 @@ export type SessionKind =
   | "lower_leg"
   | "core"
   | "mobility"
-  | "rest";
+  | "rest"
+  // Fitness plan kinds (plan_kind = 'fitness').
+  | "pilates"
+  | "incline_walk"
+  | "stairmaster";
 export type SessionIntensity =
   | "z1"
   | "z2"
@@ -385,6 +389,8 @@ export const planSettings = pgTable(
     runRaceGoalSecPerMi: integer("run_race_goal_sec_per_mi"),
     /** The race swim is in a wetsuit (race.projection). */
     raceWetsuit: boolean("race_wetsuit").notNull().default(false),
+    /** Which week builder runs: the half-Ironman season or the fixed fitness week. */
+    planKind: text("plan_kind", { enum: ["triathlon", "fitness"] }).notNull().default("triathlon"),
     updatedAt: ts("updated_at").notNull().defaultNow(),
   },
   (t) => [check("plan_settings_single_row", sql`${t.id} = 1`)],
@@ -397,7 +403,7 @@ export const plannedSessions = pgTable(
     localDate: day("local_date").notNull(),
     slot: integer("slot").notNull(),
     kind: text("kind", {
-      enum: ["swim", "bike", "run", "strength", "lower_leg", "core", "mobility", "rest"],
+      enum: ["swim", "bike", "run", "strength", "lower_leg", "core", "mobility", "rest", "pilates", "incline_walk", "stairmaster"],
     })
       .$type<SessionKind>()
       .notNull(),

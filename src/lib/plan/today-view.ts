@@ -3,6 +3,10 @@ import { RULES } from "@/lib/engine/rules/catalog";
 import type { Evidence } from "@/lib/engine/rules/types";
 import { detailNotes, EVIDENCE_LABEL } from "./view";
 
+/** Kinds the cardio log page takes in ?kind=. */
+export type CardioPageKind = "run" | "bike" | "swim" | "incline_walk" | "stairmaster";
+const CARDIO_KINDS: readonly CardioPageKind[] = ["run", "bike", "swim", "incline_walk", "stairmaster"];
+
 /** Where to log a planned session: strength-type sessions and cardio (with the kind preselected). */
 export const isStrengthKind = (kind: string): boolean => kind === "strength" || kind === "lower_leg" || kind === "core";
 
@@ -14,7 +18,7 @@ export function sessionLogLink(kind: string): { href: string; label: string } | 
 
 export function sessionLogHref(kind: string): string | null {
   if (isStrengthKind(kind)) return "/log/strength";
-  if (kind === "swim" || kind === "bike" || kind === "run") return `/log/cardio?kind=${kind}`;
+  if (CARDIO_KINDS.includes(kind as CardioPageKind)) return `/log/cardio?kind=${kind}`;
   return null;
 }
 
@@ -46,9 +50,9 @@ export function whyEntries(reasons: readonly { ruleId: string; text: string }[])
 export const sessionNotes = (details: Record<string, unknown>): string[] => detailNotes(details);
 
 /** Valid cardio kinds for ?kind=; anything else falls back to run. */
-export function parseCardioKind(raw: string | string[] | undefined): "run" | "bike" | "swim" {
+export function parseCardioKind(raw: string | string[] | undefined): CardioPageKind {
   const v = Array.isArray(raw) ? raw[0] : raw;
-  return v === "bike" || v === "swim" ? v : "run";
+  return CARDIO_KINDS.includes(v as CardioPageKind) ? (v as CardioPageKind) : "run";
 }
 
 type Reason = { ruleId: string; text: string };

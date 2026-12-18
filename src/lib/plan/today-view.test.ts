@@ -153,3 +153,14 @@ describe("logLinkFor", () => {
     expect(logLinkFor({ ...run, kind: "rest" })).toBeNull();
   });
 });
+
+describe("fitness kinds", () => {
+  it("links the fitness cardio kinds to the cardio log and leaves Pilates to a check", () => {
+    expect(sessionLogHref("incline_walk")).toBe("/log/cardio?kind=incline_walk");
+    expect(sessionLogHref("stairmaster")).toBe("/log/cardio?kind=stairmaster");
+    expect(sessionLogHref("pilates")).toBeNull();
+    expect(parseCardioKind("stairmaster")).toBe("stairmaster");
+    expect(parseCardioKind("incline_walk")).toBe("incline_walk");
+    expect(parseCardioKind("rowing")).toBe("run");
+  });
+});

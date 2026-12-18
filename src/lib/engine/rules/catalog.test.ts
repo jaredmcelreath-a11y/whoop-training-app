@@ -40,6 +40,8 @@ const REQUIRED: Record<string, string[]> = {
   "pain.jointStatus": ["caution", "restricted"],
   "lower_leg.block": ["sessionsPerWeek", "tibialisSets", "soleusSets", "gastrocSets"],
   "week.template": ["sessionsPerWeek", "longShare", "coreSessionsPerWeek", "walkRun"],
+  "fitness.week": ["liftsPerWeek", "pilatesMin", "fullWeekDays"],
+  "fitness.cardio": ["startMin", "stepMin", "everyWeeks", "minCompletion", "maxMin"],
   "week.swimSets": ["warmUpMin", "coolDownMin", "drillMin", "startRepYd", "repGrowthPct", "everyWeeks", "startRestSeconds", "minRestSeconds", "drills"],
   "strain.dailyTarget": ["minDays", "lookbackDays", "lowPercentile", "highPercentile", "fallback"],
   "race.projection": ["openWaterFactor", "riegelExponent", "easyToRaceFactor", "offBikeFactor", "vo2Weight", "bikeRaceFactor", "transitionMin", "lookbackWeeks", "minSessions"],

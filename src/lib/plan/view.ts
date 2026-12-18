@@ -563,6 +563,8 @@ export function settingsFromForm(f: FormData, current: PlanSettings): FormResult
       runRaceDate: parsed.data.runRaceDate ?? null,
       runRaceGoalSecPerMi: parsed.data.runRaceGoalSecPerMi ?? null,
       raceWetsuit: parsed.data.raceWetsuit ?? false,
+      // Not on the form: the deployment's plan kind carries over.
+      planKind: current.planKind,
     },
   };
 }

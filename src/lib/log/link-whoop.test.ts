@@ -111,3 +111,13 @@ describe("relinkRecent", () => {
     expect((await getSession(db, id))?.whoop).toMatchObject({ start: at("17:00") });
   });
 });
+
+describe("fitness kinds", () => {
+  it("matches a logged incline walk to a walking workout and a Stairmaster to a stairmaster one", async () => {
+    await workout("w-walk", "walking", "07:00", "07:30");
+    await workout("w-stair", "stairmaster", "09:00", "09:25");
+    expect(await findWhoopMatch(db, "incline_walk", at("07:00"), at("07:30"))).toBe("w-walk");
+    expect(await findWhoopMatch(db, "stairmaster", at("09:00"), at("09:25"))).toBe("w-stair");
+    expect(await findWhoopMatch(db, "run", at("07:00"), at("07:30"))).toBeNull();
+  });
+});

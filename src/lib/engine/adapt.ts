@@ -12,6 +12,7 @@ import { RULES, type RuleId } from "@/lib/engine/rules/catalog";
 import { DOCTOR_NOTE, type Readiness } from "@/lib/engine/readiness";
 import { fitSwimSets, type SwimSets } from "@/lib/engine/swim-sets";
 import type { DraftIntensity, DraftKind, PlannedSessionDraft } from "@/lib/engine/week";
+import { fitnessTitle, type FitnessCardioKind } from "@/lib/engine/week-fitness";
 
 export type AdaptedSession = PlannedSessionDraft & { adjusted: boolean; reasons: { ruleId: string; text: string }[] };
 
@@ -24,6 +25,11 @@ const HARD: ReadonlySet<DraftIntensity> = new Set<DraftIntensity>(["tempo", "thr
 /** Intensity order used so a swap never raises intensity. */
 const INTENSITY_RANK: Record<DraftIntensity, number> = { easy: 0, z1: 0, z2: 1, tempo: 2, threshold: 3, intervals: 4, strength: 5 };
 const ENDURANCE: ReadonlySet<DraftKind> = new Set<DraftKind>(["swim", "bike", "run"]);
+/** The fitness plan's steady cardio: treated like easy endurance (capped on red, cut on a low streak). */
+const FITNESS_CARDIO: ReadonlySet<DraftKind> = new Set<DraftKind>(["incline_walk", "stairmaster"]);
+const isCardio = (k: DraftKind) => ENDURANCE.has(k) || FITNESS_CARDIO.has(k);
+const cardioTitle = (s: PlannedSessionDraft) =>
+  FITNESS_CARDIO.has(s.kind) ? fitnessTitle(s.kind as FitnessCardioKind, s.durationMin) : enduranceTitle(s);
 const NOUN: Record<"swim" | "bike" | "run", string> = { swim: "swim", bike: "ride", run: "run" };
 /** How a restricted joint status lifts: it is a setting, so logging pain does not clear it. */
 const JOINT_CLEAR = `Runs and plyometrics stay off while joint status is restricted in Plan settings. ${DOCTOR_NOTE}`;
@@ -172,6 +178,10 @@ function painStep(work: Work[], r: Pick<Readiness, "painHold" | "jointRestricted
         delete s.details.plyo;
         for (const c of causes) note(w, c.ruleId, `${c.why} — plyometrics removed. ${c.clear}`);
         acted = true;
+      } else if (s.kind === "pilates") {
+        s.details.optional = true;
+        for (const c of causes) note(w, c.ruleId, `${c.why} — Pilates is optional today. ${c.clear}`);
+        acted = true;
       }
     }
     if (!acted && flagIdle) {
@@ -228,6 +238,11 @@ export function adapt(sessions: PlannedSessionDraft[], r: Readiness): { sessions
         s.title = RED_STRENGTH_TITLE;
         delete s.details.plyo;
         note(w, "recovery.redSwap", `Recovery ${score}(red) — ${RED_STRENGTH_TITLE.toLowerCase()} instead of lifting`);
+      } else if (FITNESS_CARDIO.has(s.kind)) {
+        s.intensity = "z1";
+        s.durationMin = shrink(s.durationMin, RED.maxMin);
+        s.title = cardioTitle(s);
+        note(w, "recovery.redSwap", `Recovery ${score}(red) — easy ${s.durationMin} min`);
       } else if (s.kind === "lower_leg" || s.kind === "core") {
         s.details.optional = true;
         note(w, "recovery.redSwap", `Recovery ${score}(red) — optional today`);
@@ -241,12 +256,12 @@ export function adapt(sessions: PlannedSessionDraft[], r: Readiness): { sessions
     const pct = Math.round(LOW.volumeFactor * PERCENT);
     for (const w of work) {
       const s = w.s;
-      if (!ENDURANCE.has(s.kind)) continue;
+      if (!isCardio(s.kind)) continue;
       const old = s.durationMin;
       s.durationMin = shrink(old, Math.round(old * LOW.volumeFactor));
       scaleHard(s, old);
       refitLayouts(s);
-      s.title = enduranceTitle(s);
+      s.title = cardioTitle(s);
       note(w, "recovery.lowStreak", `${LOW.days} low-recovery days in a row — cut to ${pct}% (${s.durationMin} min); a rest day is fine too`);
     }
   }
@@ -263,7 +278,7 @@ export function adapt(sessions: PlannedSessionDraft[], r: Readiness): { sessions
   if (r.color === "yellow" || (trends.length && !red)) {
     for (const w of work) {
       const s = w.s;
-      if (!ENDURANCE.has(s.kind)) continue;
+      if (!isCardio(s.kind)) continue;
       const wasHard = HARD.has(s.intensity) ? s.intensity : null;
       const changed = wasHard !== null && YELLOW.dropHighIntensity;
       if (changed) {
@@ -282,7 +297,7 @@ export function adapt(sessions: PlannedSessionDraft[], r: Readiness): { sessions
     }
   } else if (trends.length) {
     // Red day: the swap already covers it; record the trend as a second cause.
-    for (const w of work) if (ENDURANCE.has(w.s.kind)) for (const x of trends) note(w, x.ruleId, x.text, false);
+    for (const w of work) if (isCardio(w.s.kind)) for (const x of trends) note(w, x.ruleId, x.text, false);
   }
 
   // ---- 5. Sleep debt: hard sessions later in the week, earlier bedtime ----------------------

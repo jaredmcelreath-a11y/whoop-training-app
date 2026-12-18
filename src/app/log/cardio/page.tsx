@@ -10,10 +10,10 @@ import { getEnv } from "@/lib/env";
 import { getPlanSettings } from "@/lib/plan/settings";
 import { cardioParts, cardioWeeks, formatCardio, recentCardio } from "@/lib/log/cardio";
 import { localDate, toZonedLocal } from "@/lib/log/dates";
-import { Icon } from "@/components/icon";
+import { ICON_FOR_KIND, Icon } from "@/components/icon";
 import { formatWhoop } from "@/lib/log/link-whoop";
 import { shortDate } from "@/lib/log/strength-view";
-import { parseCardioKind } from "@/lib/plan/today-view";
+import { parseCardioKind, type CardioPageKind } from "@/lib/plan/today-view";
 import base from "../strength/strength.module.css";
 import { deleteCardioAction } from "./actions";
 import { CardioForm, DeleteCardioButton } from "./cardio-form";
@@ -43,7 +43,7 @@ export default function CardioPage({ searchParams }: { searchParams: Promise<{ k
 async function CardioContent({ searchParams }: { searchParams: Promise<{ kind?: string | string[]; whoop?: string | string[] }> }) {
   if (!(await requireSession())) redirect("/login");
   const sp = await searchParams;
-  const kind = parseCardioKind(sp.kind);
+  const asked = sp.kind === undefined ? null : parseCardioKind(sp.kind);
   const db = getDb();
   const tz = getEnv().OWNER_TZ;
   // "Add Details" from Log: start time and length come from the WHOOP workout; saving links it.
@@ -53,12 +53,17 @@ async function CardioContent({ searchParams }: { searchParams: Promise<{ kind?: 
     getPlanSettings(db, new Date(), tz),
   ]);
 
+  // A fitness plan logs incline walks and Stairmaster too; the triathlon form is unchanged.
+  const kinds: CardioPageKind[] =
+    settings.planKind === "fitness" ? ["incline_walk", "stairmaster", "run", "bike", "swim"] : ["run", "bike", "swim"];
+
   return (
     <>
       <section className={base.card}>
         <h2 className={base.cardTitle}>New Session</h2>
         <CardioForm
-          initialKind={kind}
+          initialKind={asked !== null && kinds.includes(asked) ? asked : kinds[0]}
+          kinds={kinds}
           defaultStart={toZonedLocal(prefill?.start ?? new Date(), tz)}
           defaultDurationMin={prefill?.durationMin}
           askPain={settings.painMonitoring}
@@ -77,7 +82,7 @@ async function CardioContent({ searchParams }: { searchParams: Promise<{ kind?: 
                   return (
                     <li key={e.id} className={styles.item}>
                       <span className={styles.itemDate}>{shortDate(e.localDate)}</span>
-                      <Icon name={e.kind} size={18} className={styles.itemIcon} />
+                      <Icon name={ICON_FOR_KIND[e.kind]} size={18} className={styles.itemIcon} />
                       <span className={styles.itemText}>
                         <span className={styles.itemTitle}>{title}</span>
                         <span className={styles.itemStats}>{stats}</span>

@@ -38,6 +38,8 @@ export type PlanSettings = {
   runRaceGoalSecPerMi: number | null;
   /** The race swim is in a wetsuit (race.projection wetsuitFactor). */
   raceWetsuit: boolean;
+  /** Which week builder runs; set when a deployment is seeded, not from the settings form. */
+  planKind: "triathlon" | "fitness";
 };
 
 export const DEFAULT_RACE_DATE = "2027-10-17";
@@ -169,6 +171,7 @@ function toSettings(r: typeof planSettings.$inferSelect): PlanSettings {
     runRaceDate: r.runRaceDate ?? null,
     runRaceGoalSecPerMi: r.runRaceGoalSecPerMi ?? null,
     raceWetsuit: r.raceWetsuit,
+    planKind: r.planKind,
   };
 }
 

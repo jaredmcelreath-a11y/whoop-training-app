@@ -21,6 +21,7 @@ const SETTINGS: PlanSettings = {
   wakeTime: null,
   painSide: null,
   poolUnit: "yd", startSwimSecPer100Yd: null, startRunSecPerMi: null, startBikeMph: null, goalSec: null, painMonitoring: true, liftsSince: null, runRaceDate: null, runRaceGoalSecPerMi: null, raceWetsuit: false,
+  planKind: "triathlon",
 };
 
 const WEEK = "2026-11-16"; // a Monday

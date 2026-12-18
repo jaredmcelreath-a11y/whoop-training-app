@@ -1,0 +1,1 @@
+ALTER TABLE "plan_settings" ADD COLUMN "plan_kind" text DEFAULT 'triathlon' NOT NULL;

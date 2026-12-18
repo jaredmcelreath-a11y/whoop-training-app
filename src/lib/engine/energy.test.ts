@@ -449,3 +449,10 @@ describe("microTargets", () => {
     expect(r.reasons[0].text).toMatch(/profile/i);
   });
 });
+
+describe("fitness kinds", () => {
+  it("has MET defaults for the fitness kinds", () => {
+    const { defaultMet } = RULES["nutrition.exerciseKcal"].params;
+    expect([defaultMet.incline_walk, defaultMet.stairmaster, defaultMet.pilates]).toEqual([8.0, 9.0, 3.0]);
+  });
+});

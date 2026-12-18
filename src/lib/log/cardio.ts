@@ -9,7 +9,7 @@ import { CardioInput } from "./validate";
 export type CardioEntry = typeof cardioEntries.$inferSelect;
 export type CardioKind = CardioInput["kind"];
 
-export const DEFAULT_UNIT = { swim: "yd", run: "mi", bike: "mi" } as const;
+export const DEFAULT_UNIT = { swim: "yd", run: "mi", bike: "mi", incline_walk: "mi", stairmaster: "mi" } as const;
 /** A swim with no pool length given is a 25 yd pool. */
 const DEFAULT_POOL_M = toMeters(25, "yd");
 
@@ -86,7 +86,8 @@ export async function recentCardio(db: Db, limit = 10): Promise<CardioWithWhoop[
 /**
  * Reads the cardio form. `startedAt` is a datetime-local value in `tz`; fields that do not
  * belong to the chosen kind are dropped; swims are indoor, runs and rides read the checkbox.
- * Incline is kept only for a treadmill run and watts only for a stationary bike.
+ * Incline is kept only for a treadmill run or an incline walk and watts only for a stationary bike.
+ * Incline walks and Stairmaster sessions are indoor; a Stairmaster has no distance.
  */
 export function cardioFormToInput(formData: FormData, tz: string) {
   const kind = String(formData.get("kind") ?? "");
@@ -98,15 +99,15 @@ export function cardioFormToInput(formData: FormData, tz: string) {
     // Left empty so validation reports startedAt.
   }
   const unit = String(formData.get("unit") || DEFAULT_UNIT[kind as CardioKind] || "");
-  const indoor = has("swim") || formData.get("indoor") === "on";
+  const indoor = has("swim") || has("incline_walk") || has("stairmaster") || formData.get("indoor") === "on";
   return CardioInput.safeParse({
     kind,
     startedAt,
     durationMin: parseNumber(formData.get("durationMin")),
-    distance: parseNumber(formData.get("distance")),
+    distance: has("stairmaster") ? null : parseNumber(formData.get("distance")),
     unit,
     avgWatts: has("bike") && indoor ? parseNumber(formData.get("avgWatts")) : null,
-    inclinePct: has("run") && indoor ? parseNumber(formData.get("inclinePct")) : null,
+    inclinePct: (has("run") && indoor) || has("incline_walk") ? parseNumber(formData.get("inclinePct")) : null,
     poolLength: has("swim") ? parseNumber(formData.get("poolLength")) : null,
     indoor,
     nonstop: has("swim") && formData.get("nonstop") === "on",
@@ -123,7 +124,8 @@ function clock(totalS: number): string {
   return h ? `${h}:${String(m).padStart(2, "0")}:${ss}` : `${m}:${ss}`;
 }
 
-const LABEL = { run: "Run", bike: "Bike", swim: "Swim" } as const;
+const LABEL = { run: "Run", bike: "Bike", swim: "Swim", incline_walk: "Incline walk", stairmaster: "Stairmaster" } as const;
+type FormatFields = Pick<CardioEntry, "kind" | "durationS" | "distanceM" | "avgWatts"> & { inclinePct?: number | null };
 
 /**
  * "Run · 2.0 mi · 24:10 · 12:05 /mi", "Swim · 1,500 yd · 32 min · 2:08 /100yd",
@@ -133,7 +135,7 @@ const LABEL = { run: "Run", bike: "Bike", swim: "Swim" } as const;
  * The pieces of a cardio row: `title` names it ("Run · 3.1 mi"), `stats` carries time and
  * pace or power ("33:02 · 10:40 /mi"). Swims show yd, runs and rides mi.
  */
-export function cardioParts(e: Pick<CardioEntry, "kind" | "durationS" | "distanceM" | "avgWatts">): { title: string; stats: string } {
+export function cardioParts(e: FormatFields): { title: string; stats: string } {
   const [title, ...rest] = formatCardio(e).split(" · ");
   const dist = e.distanceM && e.distanceM > 0;
   return dist ? { title: `${title} · ${rest[0]}`, stats: rest.slice(1).join(" · ") } : { title, stats: rest.join(" · ") };
@@ -159,9 +161,7 @@ export function cardioWeeks<T extends { localDate: string }>(rows: T[], today: s
 const shortDay = (d: string) =>
   new Intl.DateTimeFormat("en-US", { timeZone: "UTC", month: "short", day: "numeric" }).format(new Date(`${d}T00:00:00Z`));
 
-export function formatCardio(
-  e: Pick<CardioEntry, "kind" | "durationS" | "distanceM" | "avgWatts">,
-): string {
+export function formatCardio(e: FormatFields): string {
   const parts: string[] = [LABEL[e.kind]];
   const dist = e.distanceM && e.distanceM > 0 ? e.distanceM : null;
   if (dist !== null) {
@@ -179,5 +179,6 @@ export function formatCardio(
     parts.push(`${clock(e.durationS / (fromMeters(dist, "yd") / 100))} /100yd`);
   }
   if (e.kind === "bike" && e.avgWatts !== null) parts.push(`${e.avgWatts} W`);
+  if (e.kind === "incline_walk" && e.inclinePct != null) parts.push(`${e.inclinePct}% incline`);
   return parts.join(" · ");
 }

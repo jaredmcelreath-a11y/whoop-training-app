@@ -169,6 +169,13 @@
       "when": 1797573795315,
       "tag": "0023_noisy_tony_stark",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1797617064377,
+      "tag": "0024_wise_major_mapleleaf",
+      "breakpoints": true
     }
   ]
 }

@@ -319,3 +319,33 @@ describe("runEndedAt", () => {
     expect(p.localDate).toBe("2026-10-20");
   });
 });
+
+describe("fitness cardio kinds", () => {
+  const form = (o: Record<string, string>) => {
+    const f = new FormData();
+    for (const [k, v] of Object.entries(o)) f.set(k, v);
+    return f;
+  };
+
+  it("reads an incline walk with incline and no watts", () => {
+    const r = cardioFormToInput(form({ kind: "incline_walk", startedAt: "2026-12-21T07:00", durationMin: "30", inclinePct: "12", avgWatts: "150" }), TZ);
+    expect(r.success && [r.data.kind, r.data.inclinePct, r.data.avgWatts, r.data.indoor]).toEqual(["incline_walk", 12, null, true]);
+  });
+
+  it("reads a Stairmaster with no distance", () => {
+    const r = cardioFormToInput(form({ kind: "stairmaster", startedAt: "2026-12-21T07:00", durationMin: "25", distance: "2" }), TZ);
+    expect(r.success && [r.data.kind, r.data.distance, r.data.indoor]).toEqual(["stairmaster", null, true]);
+  });
+
+  it("names the new kinds", () => {
+    expect(formatCardio({ kind: "incline_walk", durationS: 1800, distanceM: null, avgWatts: null, inclinePct: 12 })).toBe("Incline walk · 30 min · 12% incline");
+    expect(cardioParts({ kind: "incline_walk", durationS: 1800, distanceM: null, avgWatts: null, inclinePct: 12 })).toEqual({ title: "Incline walk", stats: "30 min · 12% incline" });
+    expect(cardioParts({ kind: "stairmaster", durationS: 1500, distanceM: null, avgWatts: null })).toEqual({ title: "Stairmaster", stats: "25 min" });
+  });
+
+  it("stores an incline walk", async () => {
+    const { id } = await addCardio(db, input({ kind: "incline_walk", durationMin: 30, distance: null, unit: "mi", inclinePct: 12 }), TZ);
+    const [row] = await db.select().from(cardioEntries).where(eq(cardioEntries.id, id));
+    expect([row.kind, row.inclinePct, row.indoor]).toEqual(["incline_walk", 12, true]);
+  });
+});

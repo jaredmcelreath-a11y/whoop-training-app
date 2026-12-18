@@ -12,6 +12,17 @@ export const SPORTS: Record<LinkKind, string[]> = {
   strength: ["weightlifting", "weightlifting_msk", "powerlifting", "functional-fitness", "activity"],
 };
 
+/**
+ * Wearable sport names (WHOOP sport_name slugs and Oura workout activities) that complete the
+ * fitness plan's sessions. Oura's "walking" is confirmed from its sandbox; the others are WHOOP's
+ * slugs. Never the generic "activity".
+ */
+export const PLAN_SPORTS: Record<"incline_walk" | "stairmaster" | "pilates", string[]> = {
+  incline_walk: ["walking"],
+  stairmaster: ["stairmaster"],
+  pilates: ["pilates"],
+};
+
 const WINDOW_MS = 30 * 60_000;
 
 /**
@@ -21,7 +32,7 @@ const WINDOW_MS = 30 * 60_000;
  */
 export async function findWhoopMatch(
   db: Db,
-  kind: LinkKind,
+  kind: LinkKind | "incline_walk" | "stairmaster",
   start: Date,
   end: Date,
 ): Promise<string | null> {
@@ -32,7 +43,7 @@ export async function findWhoopMatch(
     .from(workouts)
     .where(
       and(
-        inArray(workouts.sportName, SPORTS[kind]),
+        inArray(workouts.sportName, kind === "incline_walk" || kind === "stairmaster" ? PLAN_SPORTS[kind] : SPORTS[kind]),
         lt(workouts.start, new Date(e + WINDOW_MS)),
         gt(sql`coalesce(${workouts.end}, ${workouts.start})`, new Date(s - WINDOW_MS)),
         sql`not exists (select 1 from ${cardioEntries} where ${cardioEntries.whoopWorkoutId} = ${workouts.id})`,

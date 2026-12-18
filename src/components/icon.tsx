@@ -26,7 +26,10 @@ export type IconName =
   | "clock"
   | "flag"
   | "chart"
-  | "settings";
+  | "settings"
+  | "walk"
+  | "stairs"
+  | "pilates";
 
 /** Line drawings on a 24-unit grid; stroke and fill come from the Icon wrapper. */
 const PATHS: Record<IconName, ReactNode> = {
@@ -43,6 +46,24 @@ const PATHS: Record<IconName, ReactNode> = {
       <circle cx="6" cy="16" r="3.5" />
       <circle cx="18" cy="16" r="3.5" />
       <path d="M6 16l3.5-7h5L18 16M9.5 9l2.5 7M13 6h2.5" />
+    </>
+  ),
+  walk: (
+    <>
+      <circle cx="12" cy="4.5" r="1.8" />
+      <path d="M12 8l-1.5 6 2.5 3v4M10.5 14l-2 7M12 8l3 3h2.5M12 8l-3 2.5v3M3 21l18-5" />
+    </>
+  ),
+  stairs: (
+    <>
+      <path d="M3 21h5v-4h4v-4h4V9h5" />
+      <path d="M3 21V9" />
+    </>
+  ),
+  pilates: (
+    <>
+      <circle cx="6" cy="13" r="1.8" />
+      <path d="M8 15h9l3-5M10 15l2-4M2 19h20" />
     </>
   ),
   run: (
@@ -117,6 +138,9 @@ export const ICON_FOR_KIND: Record<SessionKind, IconName> = {
   core: "core",
   mobility: "mobility",
   rest: "rest",
+  pilates: "pilates",
+  incline_walk: "walk",
+  stairmaster: "stairs",
 };
 
 /** A single-color line icon. Decorative unless given a `label`. */

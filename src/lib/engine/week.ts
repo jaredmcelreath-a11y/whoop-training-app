@@ -10,7 +10,18 @@ import { addDays } from "@/lib/log/dates";
 import type { PlanSettings } from "@/lib/plan/settings";
 
 // Mirrors the planned_sessions enums in src/db/schema.ts (the engine never imports @/db).
-export type DraftKind = "swim" | "bike" | "run" | "strength" | "lower_leg" | "core" | "mobility" | "rest";
+export type DraftKind =
+  | "swim"
+  | "bike"
+  | "run"
+  | "strength"
+  | "lower_leg"
+  | "core"
+  | "mobility"
+  | "rest"
+  | "pilates"
+  | "incline_walk"
+  | "stairmaster";
 export type DraftIntensity = "z1" | "z2" | "tempo" | "threshold" | "intervals" | "strength" | "easy";
 export type StrengthTemplate = "upperA" | "lower" | "upperB";
 
@@ -183,13 +194,18 @@ function spread(extra: number, targets: Cardio[], maxEach: number): number {
   return left;
 }
 
-function assertMonday(weekStart: string) {
+export function assertMonday(weekStart: string) {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(weekStart);
   if (!m) throw new RangeError(`not a YYYY-MM-DD date: ${weekStart}`);
   const [y, mo, d] = m.slice(1).map(Number);
   const ms = Date.UTC(y, mo - 1, d);
   if (new Date(ms).toISOString().slice(0, 10) !== weekStart) throw new RangeError(`invalid date: ${weekStart}`);
   if (new Date(ms).getUTCDay() !== MONDAY) throw new RangeError(`weekStart must be a Monday: ${weekStart}`);
+}
+
+/** pain.jointStatus: whether the Lower day may include plyometrics. */
+export function plyoAllowedFor(status: PlanSettings["jointStatus"]): boolean {
+  return status === "unrestricted" ? true : RULES["pain.jointStatus"].params[status].plyo;
 }
 
 export function buildWeek(input: BuildWeekInput): PlannedSessionDraft[] {
@@ -234,7 +250,7 @@ export function buildWeek(input: BuildWeekInput): PlannedSessionDraft[] {
 
   const status = settings.jointStatus;
   const runAllowed = status === "restricted" ? JOINT.restricted.run : true;
-  const plyoAllowed = status === "unrestricted" ? true : JOINT[status].plyo;
+  const plyoAllowed = plyoAllowedFor(status);
   const walkRun = weekIndex < RUN.walkRunWeeks;
   const taperLike = phase === "taper" || phase === "race";
   const buildLike = phase === "build" || phase === "peak";
