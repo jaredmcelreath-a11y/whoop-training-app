@@ -26,7 +26,7 @@ const WATER_OPTIONS: { value: NutritionSettings["waterSource"]; label: string; t
   },
 ];
 
-const GOAL_OPTIONS: { value: NutritionSettings["bodyGoal"]; label: string; text: string }[] = [
+const goalOptions = (losePct: number): { value: NutritionSettings["bodyGoal"]; label: string; text: string }[] => [
   {
     value: "gain",
     label: "Gain",
@@ -37,25 +37,33 @@ const GOAL_OPTIONS: { value: NutritionSettings["bodyGoal"]; label: string; text:
     label: "Recomp",
     text: "Maintenance calories every week: build muscle and lose fat slowly at a steady weight. Track it with scans.",
   },
+  {
+    value: "lose",
+    label: "Lose",
+    text: `A small calorie deficit: lose about ${losePct}% of your weight a week, with more protein to keep muscle. Never below the energy floor, so add a body scan: without one, the floor cuts most of the deficit.`,
+  },
 ];
 
 let nextRowId = 0;
 type Row = { id: number; name: string; timing: NutritionSettings["supplements"][number]["timing"]; amount: string };
 
-export function NutritionSettingsForm({ settings }: { settings: NutritionSettings }) {
+/** `losePct`: nutrition.loseRate's weekly rate, passed from the server page. */
+export function NutritionSettingsForm({ settings, losePct }: { settings: NutritionSettings; losePct: number }) {
   const [state, action, pending] = useActionState<NutritionSettingsState, FormData>(saveNutritionSettings, {});
   return (
-    <FormBody key={state.savedAt ?? 0} settings={settings} state={state} pending={pending} action={action} />
+    <FormBody key={state.savedAt ?? 0} settings={settings} losePct={losePct} state={state} pending={pending} action={action} />
   );
 }
 
 function FormBody({
   settings,
+  losePct,
   state,
   pending,
   action,
 }: {
   settings: NutritionSettings;
+  losePct: number;
   state: NutritionSettingsState;
   pending: boolean;
   action: (fd: FormData) => void;
@@ -183,7 +191,7 @@ function FormBody({
 
       <fieldset className={styles.card}>
         <legend className={styles.cardTitle}>Body Goal</legend>
-        {GOAL_OPTIONS.map((o) => (
+        {goalOptions(losePct).map((o) => (
           <label key={o.value} className={styles.radio}>
             <input type="radio" name="bodyGoal" value={o.value} defaultChecked={settings.bodyGoal === o.value} />
             <span className={styles.radioLabel}>{o.label}</span>
@@ -213,10 +221,14 @@ function FormBody({
             name="gainStartWeightLb"
             inputMode="decimal"
             placeholder="Leave blank to use your first logged weight"
+            aria-describedby="start-weight-hint"
             defaultValue={settings.gainStartWeightLb === null ? "" : String(settings.gainStartWeightLb)}
             className={styles.input}
           />
         </label>
+        <p id="start-weight-hint" className={styles.text}>
+          Also the start for the Lose goal.
+        </p>
       </section>
 
       <SubmitButton className={styles.primary} pendingLabel="Saving…">

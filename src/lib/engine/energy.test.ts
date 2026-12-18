@@ -456,3 +456,52 @@ describe("fitness kinds", () => {
     expect([defaultMet.incline_walk, defaultMet.stairmaster, defaultMet.pilates]).toEqual([8.0, 9.0, 3.0]);
   });
 });
+
+describe("lose goal", () => {
+  const base = { tdee: 2100, weightLb: 150, gainPhase: false, phase: "base" as const, remainingGoalLb: 15, bodyGoal: "lose" as const };
+  const L = RULES["nutrition.loseRate"].params;
+  const deficit = (150 * L.pctBodyweightPerWeek * RULES["nutrition.calibration"].params.kcalPerLbChange) / 100 / 7;
+
+  it("targets the burn estimate minus 0.5% of bodyweight a week", () => {
+    expect(deficit).toBe(375);
+    const r = weeklyCalorieTarget(base);
+    expect(r.kcal).toBe(2100 - 375);
+    expect(r.surplusKcal).toBe(-375);
+    expect(r.ruleIds).toEqual(["nutrition.loseRate", "nutrition.calibration"]);
+    expect(r.reasons[0].text).toBe("Lose: lose 0.5% of 150 lb a week × 3500 kcal/lb ÷ 7 = −375 kcal/day on 2100 kcal.");
+  });
+
+  it("ignores the phase and the gain goal", () => {
+    for (const phase of ["base", "build", "peak", "taper", "race"] as const) {
+      expect(weeklyCalorieTarget({ ...base, phase, gainPhase: phase === "base", remainingGoalLb: -3 }).kcal).toBe(1725);
+    }
+  });
+
+  it("weeklyGainPct is the negative lose rate", () => {
+    expect(weeklyGainPct({ gainPhase: true, phase: "build", remainingGoalLb: 10, bodyGoal: "lose" })).toBe(-L.pctBodyweightPerWeek);
+  });
+});
+
+describe("dayTargets on the lose goal", () => {
+  const L = RULES["nutrition.loseRate"].params;
+  it("raises protein to the lose dose", () => {
+    const r = dayTargets(day(1, { bodyGoal: "lose" }));
+    expect(r.proteinG).toBe(Math.round(L.proteinGPerKg * 75));
+    expect(r.proteinG).toBe(150);
+    expect(dayTargets(day(1)).proteinG).toBe(135);
+    expect(r.reasons.find((x) => x.text.startsWith("Protein"))?.ruleId).toBe("nutrition.loseRate");
+    expect(r.reasons.find((x) => x.text.startsWith("Protein"))?.text).toBe("Protein 2 g/kg on the lose goal × 75 kg = 150 g (never below 1.6 g/kg).");
+  });
+
+  it("the floor still wins on a lose day", () => {
+    const zero = [0, 0, 0, 0, 0, 0, 0];
+    const light = { weeklyAvgKcal: 1200, dayEnduranceMin: 0, weekEnduranceMin: zero, weightKg: 55, ffmKg: null, dayExerciseKcal: 0, bodyGoal: "lose" as const };
+    const rest = dayTargets(light);
+    expect(rest.floorApplied).toBe(true);
+    expect(rest.kcal).toBe(Math.ceil(30 * 0.85 * 55));
+    expect(rest.kcal).toBe(1403);
+    const trained = dayTargets({ ...light, dayExerciseKcal: 300 });
+    expect(trained.floorApplied).toBe(true);
+    expect(trained.kcal).toBe(1703);
+  });
+});

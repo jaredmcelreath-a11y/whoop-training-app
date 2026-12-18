@@ -72,7 +72,15 @@ async function ProgressContent({ searchParams }: { searchParams: SearchParams })
           </Link>
         ))}
       </nav>
-      {body ? body.bodyGoal === "recomp" ? <RecompCard body={body} /> : <GainCard body={body} /> : null}
+      {body ? (
+        body.bodyGoal === "recomp" ? (
+          <RecompCard body={body} />
+        ) : body.bodyGoal === "lose" ? (
+          <LoseCard body={body} />
+        ) : (
+          <GainCard body={body} />
+        )
+      ) : null}
       <Section title="Weight" data={body}>
         {(b) => <WeightSection body={b} />}
       </Section>
@@ -126,6 +134,28 @@ function RecompCard({ body }: { body: BodyProgress }) {
   );
 }
 
+function LoseCard({ body }: { body: BodyProgress }) {
+  const { gain } = body;
+  return (
+    <Card hot>
+      <Cap>Lose</Cap>
+      {gain.gainedLb === null ? (
+        <p className={styles.text}>Weigh in to see your change since your start.</p>
+      ) : (
+        <BigNum unit="lb since start">{signed1(gain.gainedLb)}</BigNum>
+      )}
+      <p className={styles.text}>{rateLine(body)}</p>
+    </Card>
+  );
+}
+
+/** "−0.6 lb/wk · target −0.8 lb/wk", or a note when there are too few weigh-ins. */
+function rateLine(body: BodyProgress): string {
+  return body.rateLbPerWeek === null
+    ? "Not enough weigh-ins for a rate yet."
+    : `${signed1(body.rateLbPerWeek)} lb/wk` + (body.targetRateLbPerWeek === null ? "" : ` · target ${signed1(body.targetRateLbPerWeek)} lb/wk`);
+}
+
 function GainCard({ body }: { body: BodyProgress }) {
   const { gain } = body;
   return (
@@ -137,22 +167,17 @@ function GainCard({ body }: { body: BodyProgress }) {
         <>
           <BigNum unit={`/ ${gain.goalLb} lb`}>{signed1(gain.gainedLb)}</BigNum>
           <Meter value={Math.max(gain.gainedLb, 0)} max={gain.goalLb} tone="accent" label="Gain toward goal" />
-          <p className={styles.text}>
-            {body.rateLbPerWeek === null
-              ? "Not enough weigh-ins for a rate yet."
-              : `${signed1(body.rateLbPerWeek)} lb/wk` +
-                (body.targetRateLbPerWeek === null ? "" : ` · target ${signed1(body.targetRateLbPerWeek)} lb/wk`)}
-          </p>
+          <p className={styles.text}>{rateLine(body)}</p>
         </>
       )}
     </Card>
   );
 }
 
-/** The chart only: the gain and rate are on the Gain Goal card above. */
+/** The chart only: the gain and rate are on the goal card above. The lose goal has no goal line. */
 function WeightSection({ body }: { body: BodyProgress }) {
   const { gain } = body;
-  const goal = gain.startLb !== null ? gain.startLb + gain.goalLb : undefined;
+  const goal = body.bodyGoal !== "lose" && gain.startLb !== null ? gain.startLb + gain.goalLb : undefined;
   return (
     <>
       <LineChart

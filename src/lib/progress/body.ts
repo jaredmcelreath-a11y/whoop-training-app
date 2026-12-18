@@ -5,7 +5,7 @@
 import { and, asc, desc, gt, gte, lte } from "drizzle-orm";
 import type { Db } from "@/db/client";
 import { bodyScans, weightEntries } from "@/db/schema";
-import { weeklyGainPct } from "@/lib/engine/energy";
+import { weeklyGainPct, type BodyGoal } from "@/lib/engine/energy";
 import { seasonCalendar } from "@/lib/engine/season";
 import { addDays, localDate, weekStart } from "@/lib/log/dates";
 import { getNutritionSettings } from "@/lib/nutrition/settings";
@@ -27,8 +27,8 @@ export type BodyProgress = {
   gain: { startLb: number | null; currentLb: number | null; gainedLb: number | null; goalLb: number; countsFrom: string };
   scans: ScanLite[];
   scanDelta: ScanDelta | null;
-  /** Which goal card Progress shows: the gain goal, or recomp (scans and a steady weight). */
-  bodyGoal: "gain" | "recomp";
+  /** Which goal card Progress shows: the gain goal, recomp (scans and a steady weight) or lose (trend vs the lose rate). */
+  bodyGoal: BodyGoal;
 };
 
 export async function getBodyProgress(db: Db, now: Date, tz: string, range: Range): Promise<BodyProgress> {
@@ -81,15 +81,21 @@ export async function getBodyProgress(db: Db, now: Date, tz: string, range: Rang
   // Target rate: the same phase and goal rules as the day's calorie target.
   let targetRateLbPerWeek: number | null = null;
   if (latestAvg !== null) {
+    // A fitness plan has no season (its race fields are placeholders); the lose rate needs none.
     let week = null;
-    try {
-      const ws = weekStart(today);
-      week = seasonCalendar(ps).weeks.find((w) => w.weekStart === ws) ?? null;
-    } catch {
-      week = null;
+    if (ps.planKind !== "fitness") {
+      try {
+        const ws = weekStart(today);
+        week = seasonCalendar(ps).weeks.find((w) => w.weekStart === ws) ?? null;
+      } catch {
+        week = null;
+      }
     }
     const remainingGoalLb = startLb !== null ? ns.gainGoalLb - (latestAvg - startLb) : ns.gainGoalLb;
-    const pct = week ? weeklyGainPct({ gainPhase: week.gainPhase, phase: week.phase, remainingGoalLb, bodyGoal: ns.bodyGoal }) : 0;
+    const pct =
+      week || ns.bodyGoal === "lose"
+        ? weeklyGainPct({ gainPhase: week?.gainPhase ?? false, phase: week?.phase ?? "base", remainingGoalLb, bodyGoal: ns.bodyGoal })
+        : 0;
     targetRateLbPerWeek = (pct * latestAvg) / PERCENT;
   }
 

@@ -59,6 +59,7 @@ describe("needLink with the service's real need strings", () => {
     expect(needLink(NEED.weight)).toBe("/log");
     expect(needLink(NEED.gainWeight)).toBe("/log");
     expect(needLink(NEED.scan)).toBe("/log/scans");
+    expect(needLink(NEED.loseScan)).toBe("/log/scans");
     expect(needLink(NEED.burn)).toBe("/log/scans");
     expect(needLink(NEED.gainStart)).toBe("/settings/nutrition");
     expect(needLink(NEED.profile)).toBe("/settings/nutrition");

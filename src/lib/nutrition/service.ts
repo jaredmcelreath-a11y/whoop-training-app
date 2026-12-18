@@ -42,6 +42,9 @@ import { NEED } from "./needs";
 import { latestSweatRates, waterToday } from "./water";
 import { getNutritionSettings, type NutritionSettings } from "./settings";
 
+/** Non-endurance kinds whose minutes count toward the kcal swing (not toward carbs). */
+const LOAD_KINDS: ReadonlySet<string> = new Set(["strength", "incline_walk", "stairmaster"]);
+
 // Unit conversions and calendar facts, not tunable thresholds.
 const DAYS_PER_WEEK = 7;
 const CM_PER_M = 100;
@@ -365,11 +368,14 @@ export async function getDayNutrition(db: Db, date: string, now: Date, tz: strin
     latestScan(db, asOf),
     whoopBody(db),
   ]);
+  // A fitness plan has no season: its race fields are placeholders, never read.
   let seasonWeek: SeasonWeek | null = null;
-  try {
-    seasonWeek = seasonCalendar(ps).weeks.find((w) => w.weekStart === ws) ?? null;
-  } catch {
-    seasonWeek = null;
+  if (ps.planKind !== "fitness") {
+    try {
+      seasonWeek = seasonCalendar(ps).weeks.find((w) => w.weekStart === ws) ?? null;
+    } catch {
+      seasonWeek = null;
+    }
   }
 
   // Sessions.
@@ -385,9 +391,11 @@ export async function getDayNutrition(db: Db, date: string, now: Date, tz: strin
   const enduranceMin = (d: string) =>
     weekRows.filter((r) => r.localDate === d && ENDURANCE.has(r.kind) && r.status !== "skipped").reduce((a, r) => a + r.durationMin, 0);
   const weekEnduranceMin = dateRange(ws, addDays(ws, DAYS_PER_WEEK - 1)).map(enduranceMin);
-  // The kcal swing counts lifting too (nutrition.dayDistribution); carbs stay on endurance.
+  // The kcal swing counts lifting and the fitness plan's walks and Stairmaster too
+  // (nutrition.dayDistribution); carbs stay on endurance.
   const loadMin = (d: string) =>
-    enduranceMin(d) + weekRows.filter((r) => r.localDate === d && r.kind === "strength" && r.status !== "skipped").reduce((a, r) => a + r.durationMin, 0);
+    enduranceMin(d) +
+    weekRows.filter((r) => r.localDate === d && LOAD_KINDS.has(r.kind) && r.status !== "skipped").reduce((a, r) => a + r.durationMin, 0);
   const weekLoadMin = dateRange(ws, addDays(ws, DAYS_PER_WEEK - 1)).map(loadMin);
 
   // Body inputs (loaded above).
@@ -401,7 +409,8 @@ export async function getDayNutrition(db: Db, date: string, now: Date, tz: strin
           : null;
   if (!weight) need(NEED.weight);
   const ffmKg = isPos(scan?.leanMassLb) ? scan.leanMassLb * KG_PER_LB : null;
-  if (ffmKg === null) need(NEED.scan);
+  // On the lose goal, the 85%-of-bodyweight fallback can lift the floor over most of the deficit.
+  if (ffmKg === null) need(ns.bodyGoal === "lose" ? NEED.loseScan : NEED.scan);
 
   // Gain goal. Its needs only matter in a week that can have a surplus (gain phase, or a base or
   // build week while the goal remains).
@@ -431,21 +440,23 @@ export async function getDayNutrition(db: Db, date: string, now: Date, tz: strin
   let targets: DayTargetsResult | null = null;
   let energy: DayNutrition["energy"] = null;
   if (estimate && usable && weight) {
-    const weekly = seasonWeek
-      ? weeklyCalorieTarget({
-          tdee: estimate.tdeeKcal,
-          weightLb: weight.kg / KG_PER_LB,
-          gainPhase: seasonWeek.gainPhase,
-          phase: seasonWeek.phase,
-          remainingGoalLb,
-          bodyGoal: ns.bodyGoal,
-        })
-      : {
-          kcal: estimate.tdeeKcal,
-          surplusKcal: 0,
-          ruleIds: ["nutrition.gainRate" as const],
-          reasons: [{ ruleId: "nutrition.gainRate" as const, text: "Outside the season calendar: no surplus, target is the burn estimate." }],
-        };
+    // The lose goal's deficit holds in every week, with or without a season week.
+    const weekly =
+      seasonWeek || ns.bodyGoal === "lose"
+        ? weeklyCalorieTarget({
+            tdee: estimate.tdeeKcal,
+            weightLb: weight.kg / KG_PER_LB,
+            gainPhase: seasonWeek?.gainPhase ?? false,
+            phase: seasonWeek?.phase ?? "base",
+            remainingGoalLb,
+            bodyGoal: ns.bodyGoal,
+          })
+        : {
+            kcal: estimate.tdeeKcal,
+            surplusKcal: 0,
+            ruleIds: ["nutrition.gainRate" as const],
+            reasons: [{ ruleId: "nutrition.gainRate" as const, text: "Outside the season calendar: no surplus, target is the burn estimate." }],
+          };
     const ex = plannedExerciseKcal(sessions, weight.kg, await exerciseHistory(db, now));
     targets = dayTargets({
       weeklyAvgKcal: weekly.kcal,
@@ -456,6 +467,7 @@ export async function getDayNutrition(db: Db, date: string, now: Date, tz: strin
       dayExerciseKcal: ex.kcal,
       dayLoadMin: loadMin(date),
       weekLoadMin,
+      bodyGoal: ns.bodyGoal,
     });
     const estReasons = Array.isArray(estimate.inputs.reasons) ? (estimate.inputs.reasons as Reason[]) : [];
     energy = {

@@ -10,6 +10,7 @@ import { getEnv } from "@/lib/env";
 import { ingestUrl, maskToken } from "@/lib/nutrition/form";
 import { getNutritionSettings } from "@/lib/nutrition/settings";
 import { NutritionSettingsForm } from "./form";
+import { RULES } from "@/lib/engine/rules/catalog";
 import { IngestSection } from "./ingest-section";
 import styles from "./nutrition.module.css";
 import { PageSkeleton } from "@/components/ui/ui";
@@ -40,7 +41,7 @@ async function Content() {
   const url = ingestUrl(await headers());
   return (
     <>
-      <NutritionSettingsForm settings={settings} />
+      <NutritionSettingsForm settings={settings} losePct={RULES["nutrition.loseRate"].params.pctBodyweightPerWeek} />
       <IngestSection masked={masked} url={url} />
       <p className={styles.disclaimer}>
         Not medical advice. Reference intakes are published population figures. For supplements, lab results or any

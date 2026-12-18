@@ -326,6 +326,26 @@ const BARAKAT_2020: Citation = {
   evidence: "expert",
 };
 
+const HELMS_2014: Citation = {
+  authors: "Helms ER, Aragon AA, Fitschen PJ",
+  year: 2014,
+  title: "Evidence-based recommendations for natural bodybuilding contest preparation: nutrition and supplementation",
+  venue: "J Int Soc Sports Nutr 11:20",
+  url: "https://doi.org/10.1186/1550-2783-11-20",
+  doi: "10.1186/1550-2783-11-20",
+  evidence: "expert",
+};
+
+const GARTHE_2011: Citation = {
+  authors: "Garthe I, Raastad T, Refsnes PE, Koivisto A, Sundgot-Borgen J",
+  year: 2011,
+  title: "Effect of two different weight-loss rates on body composition and strength and power-related performance in elite athletes",
+  venue: "Int J Sport Nutr Exerc Metab 21(2):97-104",
+  url: "https://doi.org/10.1123/ijsnem.21.2.97",
+  doi: "10.1123/ijsnem.21.2.97",
+  evidence: "trial",
+};
+
 const SHCHERBINA_2017: Citation = {
   authors: "Shcherbina A, Mattsson CM, Waggott D, Salisbury H, Christle JW, Hastie T, Wheeler MT, Ashley EA",
   year: 2017,
@@ -594,6 +614,7 @@ type FatMinParams = { pctKcalMin: number };
 type EnergyAvailabilityParams = { floorKcalPerKgFfm: number; targetKcalPerKgFfm: number; ffmFallbackFraction: number };
 type GainRateParams = { pctBodyweightPerWeek: number; minPct: number };
 type RecompParams = { surplusPct: number };
+type LoseRateParams = { pctBodyweightPerWeek: number; proteinGPerKg: number };
 type CalibrationParams = {
   windowDays: number;
   minDaysWithData: number;
@@ -2086,6 +2107,19 @@ export const RULES = deepFreeze({
     citations: [BARAKAT_2020],
     caveat:
       "Barakat 2020 is a narrative review; the trials it covers are small and mostly in lifters, not endurance athletes. It suggests maintenance or a small deficit; eating at maintenance is the owner's choice (practice). Progress shows on scans and the waist, not the scale.",
+  }),
+
+  "nutrition.loseRate": rule<LoseRateParams>({
+    id: "nutrition.loseRate",
+    area: "nutrition",
+    statement:
+      "With the lose goal, the calorie target is the burn estimate minus enough to lose about 0.5% of bodyweight a week, and protein rises to about 2 g per kg. The energy-availability floor still wins.",
+    why: "Slow loss with lifting and plenty of protein keeps muscle while the fat comes off.",
+    params: { pctBodyweightPerWeek: 0.5, proteinGPerKg: 2.0 },
+    evidence: "expert",
+    citations: [HELMS_2014, ctx(GARTHE_2011)],
+    caveat:
+      "Helms 2014 (a review for lean bodybuilders) suggests 0.5-1% of bodyweight a week and 2.3-3.1 g protein per kg of lean mass; 2 g/kg of bodyweight is about that for most people. Garthe 2011 (elite athletes, context) kept more lean mass at the slower of two rates. 0.5% is the low end, chosen for a general-fitness goal.",
   }),
 
   "nutrition.calibration": rule<CalibrationParams>({

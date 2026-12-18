@@ -90,3 +90,11 @@ describe("updateNutritionSettings", () => {
     await expect(updateNutritionSettings(db, { mealsPerDay: 3 })).rejects.toThrow(/not been created/);
   });
 });
+
+describe("the lose goal", () => {
+  it("stores and reads back bodyGoal lose", async () => {
+    await getNutritionSettings(db);
+    await updateNutritionSettings(db, { bodyGoal: "lose" });
+    expect((await getNutritionSettings(db)).bodyGoal).toBe("lose");
+  });
+});

@@ -1,4 +1,4 @@
-import { beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { RULES } from "@/lib/engine/rules/catalog";
 import type { Db } from "@/db/client";
 import { createTestDb } from "@/db/test-db";
@@ -6,7 +6,13 @@ import { bodyScans, nutritionSettings, planSettings, weightEntries } from "@/db/
 import { addDays } from "@/lib/log/dates";
 import { getNutritionSettings, updateNutritionSettings } from "@/lib/nutrition/settings";
 import { getPlanSettings, updatePlanSettings } from "@/lib/plan/settings";
+import { seasonCalendar } from "@/lib/engine/season";
 import { getBodyProgress } from "./body";
+
+vi.mock("@/lib/engine/season", async (orig) => {
+  const real = await orig<typeof import("@/lib/engine/season")>();
+  return { ...real, seasonCalendar: vi.fn(real.seasonCalendar) };
+});
 
 // All values below are invented test data.
 const TZ = "America/Chicago";
@@ -114,5 +120,34 @@ describe("getBodyProgress", () => {
     expect(p.gain.gainedLb).toBe(1);
     expect(p.targetRateLbPerWeek).not.toBeNull();
     expect(p.scanDelta?.leanSharePct).toBe(75);
+  });
+});
+
+describe("getBodyProgress on the lose goal", () => {
+  beforeEach(async () => {
+    await db.update(planSettings).set({ planKind: "fitness" });
+    await updateNutritionSettings(db, { bodyGoal: "lose" });
+    vi.mocked(seasonCalendar).mockClear();
+  });
+
+  it("lose: the target rate is minus 0.5% of the latest average", async () => {
+    for (let i = 0; i < 7; i++) await db.insert(weightEntries).values({ localDate: addDays(TODAY, -i), weightLb: 160 });
+    const p = await getBodyProgress(db, NOW, TZ, "4w");
+    expect(p.bodyGoal).toBe("lose");
+    expect(p.targetRateLbPerWeek).toBeCloseTo((-RULES["nutrition.loseRate"].params.pctBodyweightPerWeek * 160) / 100, 6);
+    expect(p.targetRateLbPerWeek).toBeCloseTo(-0.8, 6);
+    expect(seasonCalendar).not.toHaveBeenCalled();
+  });
+
+  it("lose without a start: no change-since-start, no crash", async () => {
+    await db.insert(weightEntries).values([
+      { localDate: "2026-10-05", weightLb: 158 },
+      { localDate: "2026-10-08", weightLb: 157 },
+    ]);
+    const p = await getBodyProgress(db, NOW, TZ, "4w");
+    expect(p.gain.startLb).toBeNull();
+    expect(p.gain.gainedLb).toBeNull();
+    expect(typeof p.targetRateLbPerWeek).toBe("number");
+    expect(p.targetRateLbPerWeek!).toBeLessThan(0);
   });
 });

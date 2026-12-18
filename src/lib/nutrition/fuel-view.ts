@@ -43,6 +43,7 @@ const NEED_LINK: Record<string, string> = {
   [NEED.weight]: "/log",
   [NEED.gainWeight]: "/log",
   [NEED.scan]: "/log/scans",
+  [NEED.loseScan]: "/log/scans",
   [NEED.burn]: "/log/scans",
   [NEED.gainStart]: "/settings/nutrition",
   [NEED.profile]: "/settings/nutrition",

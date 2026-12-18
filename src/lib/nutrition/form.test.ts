@@ -76,7 +76,9 @@ describe("nutritionPatchFromForm", () => {
       return nutritionPatchFromForm(fd([...map]));
     };
     expect(withGoal("recomp")).toMatchObject({ ok: true, patch: { bodyGoal: "recomp" } });
+    expect(withGoal("lose")).toMatchObject({ ok: true, patch: { bodyGoal: "lose" } });
     expect(withGoal("bulk").ok).toBe(false);
+    expect(withGoal("cut").ok).toBe(false);
   });
 
   it("rejects meals outside 3-6, bad numbers, bad enums and too many rows", () => {

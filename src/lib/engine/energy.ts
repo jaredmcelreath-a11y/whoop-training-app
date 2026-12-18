@@ -201,17 +201,20 @@ export type WeeklyTargetInput = {
   gainPhase: boolean;
   phase: Phase;
   remainingGoalLb: number;
-  /** "recomp" means maintenance calories in every week; omitted means "gain". */
-  bodyGoal?: "gain" | "recomp";
+  /** "recomp": maintenance calories every week; "lose": a deficit at nutrition.loseRate whatever the phase; omitted means "gain". */
+  bodyGoal?: BodyGoal;
 };
+export type BodyGoal = "gain" | "recomp" | "lose";
 export type WeeklyTargetResult = { kcal: number; surplusKcal: number; ruleIds: RuleId[]; reasons: Reason[] };
 
 /**
- * The weekly gain target as a percentage of bodyweight: 0 in recomp, once the goal is reached, or
- * in a peak, taper or race week; pctBodyweightPerWeek in the gain phase; minPct in other weeks.
+ * The weekly gain target as a percentage of bodyweight: negative (−nutrition.loseRate's rate) on the
+ * lose goal; 0 in recomp, once the goal is reached, or in a peak, taper or race week;
+ * pctBodyweightPerWeek in the gain phase; minPct in other weeks.
  */
 export function weeklyGainPct(i: Pick<WeeklyTargetInput, "gainPhase" | "phase" | "remainingGoalLb" | "bodyGoal">): number {
   const p = RULES["nutrition.gainRate"].params;
+  if (i.bodyGoal === "lose") return -RULES["nutrition.loseRate"].params.pctBodyweightPerWeek;
   if (i.bodyGoal === "recomp") return RULES["nutrition.recomp"].params.surplusPct;
   if (i.remainingGoalLb <= 0) return 0;
   if (i.phase === "peak" || i.phase === "taper" || i.phase === "race") return 0;
@@ -219,7 +222,8 @@ export function weeklyGainPct(i: Pick<WeeklyTargetInput, "gainPhase" | "phase" |
 }
 
 /**
- * Weekly average daily calories. Goal reached, or peak/taper/race week → TDEE (no surplus).
+ * Weekly average daily calories. Lose goal → TDEE minus weightLb × loseRate pct/100 ×
+ * kcalPerLbChange / 7 in every week (surplusKcal is then negative). Goal reached, or peak/taper/race week → TDEE (no surplus).
  * Gain phase → pctBodyweightPerWeek surplus; other base/build weeks → minPct.
  * Surplus kcal/day = weightLb × pct/100 × kcalPerLbChange / 7.
  * Throws a RangeError on a non-finite tdee or remainingGoalLb, or a weight that is not positive.
@@ -243,6 +247,22 @@ export function weeklyCalorieTarget(i: WeeklyTargetInput): WeeklyTargetResult {
       surplusKcal: 0,
       ruleIds: [rid, "nutrition.calibration"],
       reasons: [{ ruleId: rid, text: `Recomp: no surplus, target is the burn estimate ${r0(i.tdee)} kcal, so weight stays about steady.` }],
+    };
+  }
+  if (i.bodyGoal === "lose") {
+    const lid = "nutrition.loseRate" as const;
+    const lp = RULES[lid].params.pctBodyweightPerWeek;
+    const deficit = (i.weightLb * lp * kcalPerLb) / PERCENT / DAYS_PER_WEEK;
+    return {
+      kcal: i.tdee - deficit,
+      surplusKcal: -deficit,
+      ruleIds: [lid, "nutrition.calibration"],
+      reasons: [
+        {
+          ruleId: lid,
+          text: `Lose: lose ${lp}% of ${r0(i.weightLb)} lb a week × ${kcalPerLb} kcal/lb ÷ ${DAYS_PER_WEEK} = −${r0(deficit)} kcal/day on ${r0(i.tdee)} kcal.`,
+        },
+      ],
     };
   }
   const pct = weeklyGainPct(i);
@@ -325,6 +345,8 @@ export type DayTargetsInput = {
   /** Endurance plus strength minutes, for the kcal swing; default the endurance minutes. Carbs stay on endurance. */
   dayLoadMin?: number;
   weekLoadMin?: readonly number[];
+  /** "lose": protein at nutrition.loseRate.proteinGPerKg; other goals use nutrition.protein. */
+  bodyGoal?: BodyGoal;
 };
 
 export type DayTargetsResult = {
@@ -367,7 +389,8 @@ function daySwing(dayMin: number, week: number[], cap: number, trainingCut: numb
 
 /**
  * Daily kcal and macros. Computed in this order, the safety floor last:
- * 1. Protein = gPerKg × weightKg, kept inside minGPerKg..maxGPerKg.
+ * 1. Protein = gPerKg (nutrition.loseRate.proteinGPerKg on the lose goal) × weightKg, kept inside
+ *    minGPerKg..maxGPerKg.
  * 2. Carbs = midpoint of the day's load tier × weightKg.
  * 3. kcal = weeklyAvg × (1 + swing), swing linear in relative load and capped (daySwing).
  * 4. Fat = remainder; below pctKcalMin, carbs drop toward the tier's lower bound first, and only
@@ -388,9 +411,13 @@ export function dayTargets(i: DayTargetsInput): DayTargetsResult {
   const reasons: Reason[] = [];
 
   // 1. Protein.
-  const gPerKg = clamp(PR.gPerKg, PR.minGPerKg, PR.maxGPerKg);
+  const lose = i.bodyGoal === "lose";
+  const gPerKg = clamp(lose ? RULES["nutrition.loseRate"].params.proteinGPerKg : PR.gPerKg, PR.minGPerKg, PR.maxGPerKg);
   const protein = gPerKg * w;
-  reasons.push({ ruleId: "nutrition.protein", text: `Protein ${gPerKg} g/kg × ${r0(w)} kg = ${r0(protein)} g (never below ${PR.minGPerKg} g/kg).` });
+  reasons.push({
+    ruleId: lose ? "nutrition.loseRate" : "nutrition.protein",
+    text: `Protein ${gPerKg} g/kg${lose ? " on the lose goal" : ""} × ${r0(w)} kg = ${r0(protein)} g (never below ${PR.minGPerKg} g/kg).`,
+  });
 
   // 2. Carbs.
   const dayMin = Math.max(0, finite(i.dayEnduranceMin) ? i.dayEnduranceMin : 0);

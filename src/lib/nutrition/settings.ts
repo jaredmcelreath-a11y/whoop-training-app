@@ -2,6 +2,9 @@ import { eq } from "drizzle-orm";
 import { z } from "zod";
 import type { Db } from "@/db/client";
 import { nutritionSettings } from "@/db/schema";
+import type { BodyGoal } from "@/lib/engine/energy";
+
+export type { BodyGoal };
 
 export type NutritionSettings = {
   refProfile: "male_19_30" | "female_19_30" | "male_31_50" | "female_31_50" | null;
@@ -13,8 +16,8 @@ export type NutritionSettings = {
     /** As typed, e.g. "10 g"; null when not set. */
     amount?: string | null;
   }[];
-  /** "gain": a surplus toward gainGoalLb; "recomp": maintenance calories while lifting. */
-  bodyGoal: "gain" | "recomp";
+  /** "gain": a surplus toward gainGoalLb; "recomp": maintenance calories while lifting; "lose": a deficit at nutrition.loseRate. */
+  bodyGoal: BodyGoal;
   gainGoalLb: number;
   gainStartWeightLb: number | null;
 };
@@ -47,7 +50,7 @@ export const NutritionSettingsInput = z.object({
       }),
     )
     .max(MAX_SUPPLEMENTS, `At most ${MAX_SUPPLEMENTS} supplements`),
-  bodyGoal: z.enum(["gain", "recomp"]),
+  bodyGoal: z.enum(["gain", "recomp", "lose"]),
   gainGoalLb: z.number().positive(),
   gainStartWeightLb: z.number().positive().nullable(),
 });
