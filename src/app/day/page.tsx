@@ -41,7 +41,7 @@ export default function DayPage({ searchParams }: { searchParams: SearchParams }
           <DayContent searchParams={searchParams} />
         </Suspense>
       </AppPage>
-      <TabBar active="day" />
+      <TabBar active="today" />
     </>
   );
 }
