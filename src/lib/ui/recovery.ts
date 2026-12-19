@@ -14,8 +14,9 @@ export function recoveryBand(score: number | null, w: WearableId = "whoop"): Ban
 }
 
 /** Neutral words for each band, so the color is never the only signal. */
-export const BAND_LABEL: Record<Band, string> = {
-  good: "High Recovery",
-  caution: "Moderate Recovery",
-  low: "Low Recovery",
-};
+const BAND_WORD: Record<Band, string> = { good: "High", caution: "Moderate", low: "Low" };
+
+/** "High Recovery" on WHOOP, "High Readiness" when the score is named Readiness. */
+export function bandLabel(band: Band, scoreName = "Recovery"): string {
+  return `${BAND_WORD[band]} ${scoreName}`;
+}

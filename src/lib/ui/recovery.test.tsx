@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { RecoveryRing } from "@/components/recovery-ring";
-import { BAND_LABEL, recoveryBand } from "./recovery";
+import { bandLabel, recoveryBand } from "./recovery";
 
 describe("recoveryBand", () => {
   it("uses WHOOP's 67 / 34 bands", () => {
@@ -13,7 +13,8 @@ describe("recoveryBand", () => {
   });
 
   it("labels each band in words", () => {
-    expect(BAND_LABEL).toEqual({ good: "High Recovery", caution: "Moderate Recovery", low: "Low Recovery" });
+    expect([bandLabel("good"), bandLabel("caution"), bandLabel("low")]).toEqual(["High Recovery", "Moderate Recovery", "Low Recovery"]);
+    expect(bandLabel("low", "Readiness")).toBe("Low Readiness");
   });
 });
 

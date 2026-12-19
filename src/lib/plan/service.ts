@@ -36,6 +36,7 @@ import {
   whoopSports,
   type Span,
 } from "./inputs";
+import { getWearable } from "@/lib/wearable";
 import { getPlanSettings, type PlanSettings } from "./settings";
 
 const DAYS_PER_WEEK = 7;
@@ -847,7 +848,7 @@ async function buildDayPlan(db: Db, date: string, now: Date, tz: string): Promis
 
   const [stored, settings] = await Promise.all([rowsOfDay(db, date), getPlanSettings(db, now, tz)]);
   const r = readiness(await loadDayInputs(db, date, tz, settings));
-  const adapted = adapt(stored.map(toDraft), r).sessions;
+  const adapted = adapt(stored.map(toDraft), r, getWearable().recoveryLabel).sessions;
   // A session already done (or skipped) keeps today's cuts, so it shows what was asked for, but is
   // never swapped to another sport: a finished run stays a run.
   const sessions: DaySession[] = adapted.map((a, i) => {

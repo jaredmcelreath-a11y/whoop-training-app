@@ -11,4 +11,11 @@ describe("RecoveryRing label", () => {
     expect(renderToStaticMarkup(<RecoveryRing score={72} band="green" pendingLabel="No Data" label="Readiness" />)).toMatch(/aria-label="Readiness 72%/);
     expect(renderToStaticMarkup(<RecoveryRing score={null} band={null} pendingLabel="No Data" label="Readiness" />)).toContain('aria-label="Readiness No Data"');
   });
+
+  it("names the band with the score's name", () => {
+    expect(renderToStaticMarkup(<RecoveryRing score={72} band="good" pendingLabel="No Data" />)).toContain(">High Recovery<");
+    const her = renderToStaticMarkup(<RecoveryRing score={72} band="good" pendingLabel="No Data" label="Readiness" />);
+    expect(her).toContain(">High Readiness<");
+    expect(her).not.toContain("Recovery");
+  });
 });

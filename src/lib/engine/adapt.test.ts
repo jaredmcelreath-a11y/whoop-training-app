@@ -749,3 +749,20 @@ describe("adapt: fitness kinds", () => {
     expect(out[0].adjusted).toBe(true);
   });
 });
+
+describe("adapt: the score's name", () => {
+  const plan = [s({ kind: "swim", title: "Easy swim", durationMin: 40, intensity: "z2" })];
+
+  it("notes say Recovery by default", () => {
+    const [o] = adapt(plan, readiness(day({ recoveryScore: 28, recentScores: [70, 70, 28] }))).sessions;
+    expect(o.reasons[0].text).toMatch(/^Recovery 28% \(red\)/);
+  });
+
+  it("notes use the wearable's name for the score", () => {
+    const [red] = adapt(plan, readiness(day({ recoveryScore: 28, recentScores: [70, 70, 28] })), "Readiness").sessions;
+    expect(red.reasons[0].text).toMatch(/^Readiness 28% \(red\)/);
+    const [streak] = adapt(plan, readiness(day({ recoveryScore: 50, recentScores: [20, 25, 30] })), "Readiness").sessions;
+    expect(streak.reasons.map((x) => x.text).join(" ")).toMatch(/low-readiness days in a row/);
+    expect(streak.reasons.map((x) => x.text).join(" ")).toMatch(/Readiness 50% \(yellow\)/);
+  });
+});

@@ -1,4 +1,4 @@
-import { BAND_LABEL, type Band } from "@/lib/ui/recovery";
+import { bandLabel, type Band } from "@/lib/ui/recovery";
 import styles from "./recovery-ring.module.css";
 
 const R = 62;
@@ -24,7 +24,7 @@ export function RecoveryRing({
         className={styles.ring}
         viewBox="0 0 150 150"
         role="img"
-        aria-label={scored ? `${label} ${Math.round(pct)}%, ${BAND_LABEL[band]}` : `${label} ${pendingLabel}`}
+        aria-label={scored ? `${label} ${Math.round(pct)}%, ${bandLabel(band, label)}` : `${label} ${pendingLabel}`}
       >
         <circle cx="75" cy="75" r={R} className={styles.track} />
         {scored ? (
@@ -51,7 +51,7 @@ export function RecoveryRing({
         </text>
       </svg>
       <p className={styles.label} data-band={band ?? "none"}>
-        {scored ? BAND_LABEL[band] : pendingLabel}
+        {scored ? bandLabel(band, label) : pendingLabel}
       </p>
     </div>
   );

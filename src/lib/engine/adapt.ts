@@ -128,10 +128,12 @@ type PainStepOptions = {
   red: boolean;
   /** When nothing is swapped, show the hold on the first non-rest session. */
   flagIdle: boolean;
+  /** The wearable's name for its score, for the red-day note ("Recovery" by default). */
+  scoreName?: string;
 };
 
 /** Step 1, shared by adapt() and applyPainHold(): pain hold / joint restricted. */
-function painStep(work: Work[], r: Pick<Readiness, "painHold" | "jointRestricted">, { red, flagIdle }: PainStepOptions) {
+function painStep(work: Work[], r: Pick<Readiness, "painHold" | "jointRestricted">, { red, flagIdle, scoreName = "Recovery" }: PainStepOptions) {
   const RED = RULES["recovery.redSwap"].params;
   // `clear` says how the cause lifts; it ends with the doctor sentence. A pain hold reuses the
   // hold's own reason: clean-day progress, the clear rule and "log your pain daily".
@@ -163,7 +165,7 @@ function painStep(work: Work[], r: Pick<Readiness, "painHold" | "jointRestricted
           s.intensity = "easy";
           s.durationMin = shrink(s.durationMin, RED.maxMin);
           s.title = `Mobility ${fmtDuration(s.durationMin)}`;
-          what = `and red recovery — swapped the run for ${s.durationMin} min mobility`;
+          what = `and red ${scoreName.toLowerCase()} — swapped the run for ${s.durationMin} min mobility`;
         } else {
           s.kind = "bike";
           // Never raise intensity: an easier source run keeps its zone.
@@ -207,7 +209,8 @@ export function applyPainHold(
   return { sessions: work.map((w) => ({ ...w.s, adjusted: w.adjusted, reasons: w.reasons })) };
 }
 
-export function adapt(sessions: PlannedSessionDraft[], r: Readiness): { sessions: AdaptedSession[] } {
+/** `scoreName` names the wearable's score in the notes ("Readiness" on Oura). */
+export function adapt(sessions: PlannedSessionDraft[], r: Readiness, scoreName = "Recovery"): { sessions: AdaptedSession[] } {
   const RED = RULES["recovery.redSwap"].params;
   const YELLOW = RULES["recovery.yellowScale"].params;
   const LOW = RULES["recovery.lowStreak"].params;
@@ -218,7 +221,7 @@ export function adapt(sessions: PlannedSessionDraft[], r: Readiness): { sessions
   const work: Work[] = sessions.map((s) => ({ s: { ...structuredClone(s) }, adjusted: false, reasons: [] }));
 
   // ---- 1. Pain hold / joint restricted: no runs, no plyometrics ---------------------------
-  painStep(work, r, { red, flagIdle: true });
+  painStep(work, r, { red, flagIdle: true, scoreName });
 
   // ---- 2. Red day: easy z1 or mobility, capped ----------------------------------------------
   if (red) {
@@ -230,22 +233,22 @@ export function adapt(sessions: PlannedSessionDraft[], r: Readiness): { sessions
         s.durationMin = shrink(s.durationMin, RED.maxMin);
         refitLayouts(s);
         s.title = enduranceTitle(s);
-        note(w, "recovery.redSwap", `Recovery ${score}(red) — swapped to easy ${s.durationMin} min`);
+        note(w, "recovery.redSwap", `${scoreName} ${score}(red) — swapped to easy ${s.durationMin} min`);
       } else if (s.kind === "strength") {
         s.kind = "mobility";
         s.intensity = "easy";
         s.durationMin = shrink(s.durationMin, RED.maxMin);
         s.title = RED_STRENGTH_TITLE;
         delete s.details.plyo;
-        note(w, "recovery.redSwap", `Recovery ${score}(red) — ${RED_STRENGTH_TITLE.toLowerCase()} instead of lifting`);
+        note(w, "recovery.redSwap", `${scoreName} ${score}(red) — ${RED_STRENGTH_TITLE.toLowerCase()} instead of lifting`);
       } else if (FITNESS_CARDIO.has(s.kind)) {
         s.intensity = "z1";
         s.durationMin = shrink(s.durationMin, RED.maxMin);
         s.title = cardioTitle(s);
-        note(w, "recovery.redSwap", `Recovery ${score}(red) — easy ${s.durationMin} min`);
+        note(w, "recovery.redSwap", `${scoreName} ${score}(red) — easy ${s.durationMin} min`);
       } else if (s.kind === "lower_leg" || s.kind === "core") {
         s.details.optional = true;
-        note(w, "recovery.redSwap", `Recovery ${score}(red) — optional today`);
+        note(w, "recovery.redSwap", `${scoreName} ${score}(red) — optional today`);
       }
     }
   }
@@ -262,7 +265,7 @@ export function adapt(sessions: PlannedSessionDraft[], r: Readiness): { sessions
       scaleHard(s, old);
       refitLayouts(s);
       s.title = cardioTitle(s);
-      note(w, "recovery.lowStreak", `${LOW.days} low-recovery days in a row — cut to ${pct}% (${s.durationMin} min); a rest day is fine too`);
+      note(w, "recovery.lowStreak", `${LOW.days} low-${scoreName.toLowerCase()} days in a row — cut to ${pct}% (${s.durationMin} min); a rest day is fine too`);
     }
   }
 
@@ -289,7 +292,7 @@ export function adapt(sessions: PlannedSessionDraft[], r: Readiness): { sessions
       }
       const how = changed ? `easy z2 instead of ${wasHard}, full ${s.durationMin} min` : "already easy, keep the full session";
       if (r.color === "yellow") {
-        note(w, "recovery.yellowScale", `Recovery ${score}(yellow) — ${how}`, changed);
+        note(w, "recovery.yellowScale", `${scoreName} ${score}(yellow) — ${how}`, changed);
         for (const x of trends) note(w, x.ruleId, x.text, changed);
       } else {
         trends.forEach((x, i) => note(w, x.ruleId, i === 0 ? `${x.text}: ${how}` : x.text, changed));
