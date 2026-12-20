@@ -243,8 +243,12 @@ export const painEntries = pgTable("pain_entries", {
   }),
 });
 
-export const weeklyMetrics = pgTable("weekly_metrics", {
-  weekStart: day("week_start").primaryKey(),
+/**
+ * WHOOP's VO2 max and WHOOP Age, each dated the day it was read off the app. They are entered
+ * on different days, so a row may carry only one of them; a chart holds the last value between.
+ */
+export const metricReadings = pgTable("metric_readings", {
+  localDate: day("local_date").primaryKey(),
   vo2max: doublePrecision("vo2max"),
   whoopAge: doublePrecision("whoop_age"),
   updatedAt: ts("updated_at").notNull().defaultNow(),

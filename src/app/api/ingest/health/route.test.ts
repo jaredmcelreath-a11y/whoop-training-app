@@ -100,10 +100,10 @@ describe("POST /api/ingest/health", () => {
     expect(out.ignoredKeyCount).toBe(25);
   });
 
-  it("400 for invalid JSON, negative values and 4 days; nothing written", async () => {
+  it("400 for invalid JSON, negative values and 9 days; nothing written", async () => {
     expect((await post("not json")).status).toBe(400);
     expect((await post(body({ energy_kcal: -5 }))).status).toBe(400);
-    const days = ["01", "02", "03", "04"].map((d) => ({ date: `2026-03-${d}`, totals: {} }));
+    const days = ["01", "02", "03", "04", "05", "06", "07", "08", "09"].map((d) => ({ date: `2026-03-${d}`, totals: {} }));
     expect((await post(body({}, days))).status).toBe(400);
     expect(await rows()).toHaveLength(0);
   });

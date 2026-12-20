@@ -1,7 +1,7 @@
-import { and, desc, eq, gte, lte, sql } from "drizzle-orm";
+import { and, desc, gte, isNotNull, lte, sql } from "drizzle-orm";
 import type { Db } from "@/db/client";
-import { weeklyMetrics, weightEntries } from "@/db/schema";
-import { localDate, weekStart } from "./dates";
+import { metricReadings, weightEntries } from "@/db/schema";
+import { localDate } from "./dates";
 
 export type WeightTrend = {
   latest: { date: string; lb: number; loggedAt: Date } | null;
@@ -53,33 +53,46 @@ export async function getWeightTrend(db: Db, now: Date, tz: string): Promise<Wei
   };
 }
 
-/** Upsert the week containing `localDateStr`; null fields keep their stored value. */
-export async function upsertWeekly(
+export type MetricReading = { value: number; date: string };
+
+/**
+ * Save VO2 max and/or WHOOP Age for the day they were read. A metric left out keeps its stored
+ * value, so the two can be entered on different days, or the same day, without touching each other.
+ */
+export async function upsertReading(
   db: Db,
   localDateStr: string,
-  input: { vo2max: number | null; whoopAge: number | null },
+  input: { vo2max?: number | null; whoopAge?: number | null },
 ): Promise<void> {
+  const vo2max = input.vo2max ?? null;
+  const whoopAge = input.whoopAge ?? null;
   await db
-    .insert(weeklyMetrics)
-    .values({ weekStart: weekStart(localDateStr), vo2max: input.vo2max, whoopAge: input.whoopAge })
+    .insert(metricReadings)
+    .values({ localDate: localDateStr, vo2max, whoopAge })
     .onConflictDoUpdate({
-      target: weeklyMetrics.weekStart,
+      target: metricReadings.localDate,
       set: {
-        vo2max: sql`coalesce(excluded.vo2max, ${weeklyMetrics.vo2max})`,
-        whoopAge: sql`coalesce(excluded.whoop_age, ${weeklyMetrics.whoopAge})`,
+        vo2max: sql`coalesce(excluded.vo2max, ${metricReadings.vo2max})`,
+        whoopAge: sql`coalesce(excluded.whoop_age, ${metricReadings.whoopAge})`,
         updatedAt: sql`now()`,
       },
     });
 }
 
-/** The stored metrics for the week containing `localDateStr`, if any. */
-export async function getWeekly(
+/** Each metric's most recent reading on or before `today`, with the day it was read. */
+export async function latestReadings(
   db: Db,
-  localDateStr: string,
-): Promise<{ vo2max: number | null; whoopAge: number | null; updatedAt: Date } | null> {
-  const [row] = await db
-    .select({ vo2max: weeklyMetrics.vo2max, whoopAge: weeklyMetrics.whoopAge, updatedAt: weeklyMetrics.updatedAt })
-    .from(weeklyMetrics)
-    .where(eq(weeklyMetrics.weekStart, weekStart(localDateStr)));
-  return row ?? null;
+  today: string,
+): Promise<{ vo2max: MetricReading | null; whoopAge: MetricReading | null }> {
+  const latest = async (col: typeof metricReadings.vo2max | typeof metricReadings.whoopAge) => {
+    const [row] = await db
+      .select({ value: col, date: metricReadings.localDate })
+      .from(metricReadings)
+      .where(and(lte(metricReadings.localDate, today), isNotNull(col)))
+      .orderBy(desc(metricReadings.localDate))
+      .limit(1);
+    return row && row.value !== null ? { value: row.value, date: row.date } : null;
+  };
+  const [vo2max, whoopAge] = await Promise.all([latest(metricReadings.vo2max), latest(metricReadings.whoopAge)]);
+  return { vo2max, whoopAge };
 }

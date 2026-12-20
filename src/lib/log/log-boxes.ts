@@ -11,13 +11,19 @@ const DETAILS_LOOKBACK_DAYS = 7;
 
 const dowOf = (date: string) => new Date(`${date}T00:00:00Z`).getUTCDay();
 
+/** A week ago and earlier, a metric's latest reading is out of date. */
+const READING_STALE_DAYS = 7;
+
 /**
- * Whether the weekly VO2 max / WHOOP Age box is open: always with nothing saved this week; on
- * Tuesday and Sunday until something is saved that day; otherwise collapsed with Re-enter.
+ * Whether a VO2 max or WHOOP Age box is open, given the date of that metric's latest reading:
+ * always with none in the last week; on Tuesday and Sunday until one is saved that day; otherwise
+ * collapsed with Re-enter.
  */
-export function weeklyBoxOpen(row: { updatedLocalDate: string } | null, today: string): boolean {
-  if (!row) return true;
-  return WEEKLY_ENTRY_DOWS.includes(dowOf(today)) && row.updatedLocalDate !== today;
+export function readingBoxOpen(latestDate: string | null, today: string): boolean {
+  if (!latestDate) return true;
+  const ageDays = (Date.parse(`${today}T00:00:00Z`) - Date.parse(`${latestDate}T00:00:00Z`)) / 86_400_000;
+  if (ageDays >= READING_STALE_DAYS) return true;
+  return WEEKLY_ENTRY_DOWS.includes(dowOf(today)) && latestDate !== today;
 }
 
 export type WhoopCardio = { id: string; kind: "swim" | "bike" | "run"; start: Date; durationMin: number };

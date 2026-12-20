@@ -4,7 +4,7 @@
  */
 import { and, asc, eq, gte, lte, ne } from "drizzle-orm";
 import type { Db } from "@/db/client";
-import { cardioEntries, exercises, plannedSessions, strengthSessions, strengthSets, weeklyMetrics } from "@/db/schema";
+import { cardioEntries, exercises, plannedSessions, strengthSessions, strengthSets, metricReadings } from "@/db/schema";
 import { addDays, localDate, weekStart } from "@/lib/log/dates";
 import { METERS_PER_MILE, METERS_PER_YARD } from "@/lib/log/units";
 import { getPlanSettings } from "@/lib/plan/settings";
@@ -49,9 +49,9 @@ export async function getTrainingProgress(db: Db, now: Date, tz: string, range: 
 
   const metrics = await db
     .select()
-    .from(weeklyMetrics)
-    .where(and(gte(weeklyMetrics.weekStart, weekStart(from)), lte(weeklyMetrics.weekStart, today)))
-    .orderBy(asc(weeklyMetrics.weekStart));
+    .from(metricReadings)
+    .where(and(gte(metricReadings.localDate, weekStart(from)), lte(metricReadings.localDate, today)))
+    .orderBy(asc(metricReadings.localDate));
 
   const cardio = await db
     .select()
@@ -76,7 +76,7 @@ export async function getTrainingProgress(db: Db, now: Date, tz: string, range: 
   const metricPoints = (pick: (m: (typeof metrics)[number]) => number | null): Point[] =>
     metrics.flatMap((m) => {
       const v = pick(m);
-      return v === null ? [] : [{ date: m.weekStart, value: v }];
+      return v === null ? [] : [{ date: m.localDate, value: v }];
     });
 
   return {

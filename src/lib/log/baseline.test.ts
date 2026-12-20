@@ -1,6 +1,6 @@
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import type { Db } from "@/db/client";
-import { bodyScans, exercises, labPanels, labResults, weeklyMetrics } from "@/db/schema";
+import { bodyScans, exercises, labPanels, labResults, metricReadings } from "@/db/schema";
 import { createTestDb } from "@/db/test-db";
 import { BaselineFile, baselineError, seedBaseline } from "./baseline";
 
@@ -11,7 +11,7 @@ beforeAll(async () => {
 afterEach(async () => {
   await db.delete(labPanels);
   await db.delete(bodyScans);
-  await db.delete(weeklyMetrics);
+  await db.delete(metricReadings);
   await db.delete(exercises);
 });
 
@@ -42,7 +42,7 @@ describe("seedBaseline", () => {
     expect(await db.select().from(bodyScans)).toHaveLength(1);
     expect(await db.select().from(labPanels)).toHaveLength(1);
     expect(await db.select().from(labResults)).toHaveLength(2);
-    expect(await db.select().from(weeklyMetrics)).toHaveLength(1);
+    expect(await db.select().from(metricReadings)).toHaveLength(1);
     expect(await db.select().from(exercises)).toHaveLength(2);
   });
 

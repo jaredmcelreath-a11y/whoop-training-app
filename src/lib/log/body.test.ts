@@ -1,8 +1,8 @@
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import type { Db } from "@/db/client";
 import { createTestDb } from "@/db/test-db";
-import { weeklyMetrics, weightEntries } from "@/db/schema";
-import { getWeekly, getWeightTrend, upsertWeekly, upsertWeight } from "./body";
+import { metricReadings, weightEntries } from "@/db/schema";
+import { getWeightTrend, latestReadings, upsertReading, upsertWeight } from "./body";
 
 const TZ = "America/Chicago";
 const DAY = 24 * 60 * 60_000;
@@ -14,7 +14,7 @@ beforeAll(async () => {
 });
 afterEach(async () => {
   await db.delete(weightEntries);
-  await db.delete(weeklyMetrics);
+  await db.delete(metricReadings);
 });
 
 describe("upsertWeight", () => {
@@ -66,14 +66,37 @@ describe("getWeightTrend", () => {
   });
 });
 
-describe("upsertWeekly", () => {
-  it("merges vo2max and whoopAge entered separately in the same week", async () => {
-    await upsertWeekly(db, "2026-10-20", { vo2max: 48.5, whoopAge: null });
-    await upsertWeekly(db, "2026-10-22", { vo2max: null, whoopAge: 31.2 });
-    const rows = await db.select().from(weeklyMetrics);
-    expect(rows).toHaveLength(1);
-    expect(rows[0]).toMatchObject({ weekStart: "2026-10-19", vo2max: 48.5, whoopAge: 31.2 });
-    expect(await getWeekly(db, "2026-10-25")).toMatchObject({ vo2max: 48.5, whoopAge: 31.2 });
-    expect(await getWeekly(db, "2026-10-26")).toBeNull();
+describe("upsertReading", () => {
+  it("dates each reading the day it was entered, one metric at a time", async () => {
+    await upsertReading(db, "2026-12-07", { whoopAge: 21.9 });
+    await upsertReading(db, "2026-12-16", { vo2max: 57 });
+    await upsertReading(db, "2026-12-20", { whoopAge: 21.6 });
+    const rows = await db.select().from(metricReadings).orderBy(metricReadings.localDate);
+    expect(rows.map((r) => [r.localDate, r.vo2max, r.whoopAge])).toEqual([
+      ["2026-12-07", null, 21.9],
+      ["2026-12-16", 57, null],
+      ["2026-12-20", null, 21.6],
+    ]);
+  });
+
+  it("a second metric on the same day keeps the first", async () => {
+    await upsertReading(db, "2026-12-20", { vo2max: 57 });
+    await upsertReading(db, "2026-12-20", { whoopAge: 21.6 });
+    await upsertReading(db, "2026-12-20", { whoopAge: 21.5 });
+    const [row] = await db.select().from(metricReadings);
+    expect([row.vo2max, row.whoopAge]).toEqual([57, 21.5]);
+  });
+});
+
+describe("latestReadings", () => {
+  it("gives each metric's latest value and its date, up to today", async () => {
+    expect(await latestReadings(db, "2026-12-20")).toEqual({ vo2max: null, whoopAge: null });
+    await upsertReading(db, "2026-12-07", { vo2max: 56, whoopAge: 21.9 });
+    await upsertReading(db, "2026-12-20", { whoopAge: 21.6 });
+    await upsertReading(db, "2026-12-27", { whoopAge: 21.0 });
+    expect(await latestReadings(db, "2026-12-20")).toEqual({
+      vo2max: { value: 56, date: "2026-12-07" },
+      whoopAge: { value: 21.6, date: "2026-12-20" },
+    });
   });
 });

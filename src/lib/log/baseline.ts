@@ -2,7 +2,7 @@ import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import type { Db } from "@/db/client";
 import { bodyScans, exercises, labPanels } from "@/db/schema";
-import { upsertWeekly } from "./body";
+import { upsertReading } from "./body";
 import { addLabPanel, addScan } from "./records";
 import { createExercise } from "./strength";
 import { LabInput, ScanInput } from "./validate";
@@ -70,7 +70,7 @@ export async function seedBaseline(db: Db, data: BaselineFile): Promise<SeedCoun
   }
 
   for (const w of data.weekly) {
-    await upsertWeekly(db, w.date, { vo2max: w.vo2max ?? null, whoopAge: w.whoopAge ?? null });
+    await upsertReading(db, w.date, { vo2max: w.vo2max ?? null, whoopAge: w.whoopAge ?? null });
     counts.weekly++;
   }
 

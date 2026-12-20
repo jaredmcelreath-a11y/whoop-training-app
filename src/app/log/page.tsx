@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { Reenter } from "@/components/reenter";
-import { getWeekly, getWeightTrend } from "@/lib/log/body";
-import { unlinkedWhoopCardio, weeklyBoxOpen } from "@/lib/log/log-boxes";
+import { getWeightTrend, latestReadings, type MetricReading } from "@/lib/log/body";
+import { unlinkedWhoopCardio, readingBoxOpen } from "@/lib/log/log-boxes";
 import { Suspense } from "react";
 import Link from "next/link";
 import { Icon, type IconName } from "@/components/icon";
@@ -16,7 +16,7 @@ import { requireSession } from "@/lib/auth/session";
 import { getEnv } from "@/lib/env";
 
 import { localDate } from "@/lib/log/dates";
-import { WeeklyForm, WeightForm } from "./forms";
+import { ReadingForm, WeightForm } from "./forms";
 import { dismissWorkoutAction } from "./actions";
 import styles from "./log.module.css";
 import { visibility } from "@/lib/ui/visibility";
@@ -57,8 +57,8 @@ async function LogContent() {
   const whoopWeekly = visibility("triathlon", wearable).whoopWeekly;
   // Independent reads load together. Today's adapted sessions are the same list Today shows (a
   // hold or swap drops the lift).
-  const [week, weight, needDetails, hub, day, plan] = await Promise.all([
-    whoopWeekly ? getWeekly(db, today) : Promise.resolve(null),
+  const [readings, weight, needDetails, hub, day, plan] = await Promise.all([
+    whoopWeekly ? latestReadings(db, today) : Promise.resolve(null),
     getWeightTrend(db, now, tz),
     unlinkedWhoopCardio(db, now),
     getLogHub(db, now, tz),
@@ -71,7 +71,6 @@ async function LogContent() {
   // A fitness plan has no swims, rides or runs to log: its cardio is walks and the Stairmaster.
   const cardioLabel = visibility(plan.planKind, wearable).raceSettings ? null : "Cardio";
   const weighedToday = weight.latest?.date === today ? weight.latest : null;
-  const weekOpen = weeklyBoxOpen(week ? { updatedLocalDate: localDate(week.updatedAt, tz) } : null, today);
   const planned = day ? pickTodayLift(day.sessions.map((x) => ({ ...x, status: x.completedRef !== null ? "done" : x.status }))) : null;
 
   return (
@@ -122,17 +121,12 @@ async function LogContent() {
           </Reenter>
         </section>
       </Card>
-      {whoopWeekly ? (
+      {readings ? (
         <Card>
           <section id="weekly">
-            <Reenter
-              key={week ? `wk-${week.updatedAt.getTime()}` : "wk-none"}
-              title={<Cap>This Week</Cap>}
-              open={weekOpen}
-              summary={week ? `VO2 Max ${week.vo2max ?? "—"} · Age ${week.whoopAge ?? "—"}` : null}
-            >
-              <WeeklyForm vo2max={week?.vo2max ?? null} whoopAge={week?.whoopAge ?? null} />
-            </Reenter>
+            {(["vo2max", "whoopAge"] as const).map((m) => (
+              <ReadingBox key={m} metric={m} latest={readings[m]} today={today} />
+            ))}
           </section>
         </Card>
       ) : null}
@@ -167,3 +161,25 @@ async function LogContent() {
     </>
   );
 }
+
+const READING_TITLE = { vo2max: "VO2 Max", whoopAge: "WHOOP Age" } as const;
+
+/** One Healthspan number: open until it's due, then collapsed to its latest value and date. */
+function ReadingBox({ metric, latest, today }: { metric: "vo2max" | "whoopAge"; latest: MetricReading | null; today: string }) {
+  const title = READING_TITLE[metric];
+  return (
+    // Remounts after each save so the box collapses once today's reading is in.
+    <Reenter
+      key={latest ? `${metric}-${latest.date}-${latest.value}` : `${metric}-none`}
+      title={<Cap>{title}</Cap>}
+      open={readingBoxOpen(latest?.date ?? null, today)}
+      summary={latest ? `${title} ${latest.value} · ${shortDate(latest.date)}` : null}
+    >
+      <ReadingForm metric={metric} />
+    </Reenter>
+  );
+}
+
+const shortDate = (d: string) =>
+  new Intl.DateTimeFormat("en-US", { timeZone: "UTC", month: "short", day: "numeric" }).format(new Date(`${d}T00:00:00Z`));
+

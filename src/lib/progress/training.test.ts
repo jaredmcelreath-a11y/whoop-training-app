@@ -1,7 +1,7 @@
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { Db } from "@/db/client";
 import { createTestDb } from "@/db/test-db";
-import { cardioEntries, exercises, plannedSessions, strengthSessions, strengthSets, weeklyMetrics } from "@/db/schema";
+import { cardioEntries, exercises, plannedSessions, strengthSessions, strengthSets, metricReadings } from "@/db/schema";
 import { getPlanSettings, updatePlanSettings } from "@/lib/plan/settings";
 import { getTrainingProgress } from "./training";
 
@@ -14,7 +14,7 @@ beforeAll(async () => {
   db = await createTestDb();
 });
 beforeEach(async () => {
-  for (const t of [strengthSets, strengthSessions, exercises, cardioEntries, weeklyMetrics, plannedSessions]) await db.delete(t);
+  for (const t of [strengthSets, strengthSessions, exercises, cardioEntries, metricReadings, plannedSessions]) await db.delete(t);
 });
 
 const cardio = (kind: "run" | "bike" | "swim", localDate: string, durationS: number, extra: { distanceM?: number; avgWatts?: number } = {}) =>
@@ -28,9 +28,19 @@ describe("getTrainingProgress", () => {
 
   it("keeps the weekly metric row for a partly shown first week", async () => {
     // 4w from 2026-10-21 starts 2026-09-24 (Thu); that week's Monday is 2026-09-21.
-    await db.insert(weeklyMetrics).values({ weekStart: "2026-09-21", vo2max: 48, whoopAge: null });
+    await db.insert(metricReadings).values({ localDate: "2026-09-21", vo2max: 48, whoopAge: null });
     const p = await getTrainingProgress(db, NOW, TZ, "4w");
     expect(p.vo2max).toEqual([{ date: "2026-09-21", value: 48 }]);
+  });
+
+  it("plots VO2 max and WHOOP Age on the days they were read", async () => {
+    await db.insert(metricReadings).values([
+      { localDate: "2026-10-13", vo2max: 56, whoopAge: null },
+      { localDate: "2026-10-18", vo2max: null, whoopAge: 21.6 },
+    ]);
+    const p = await getTrainingProgress(db, NOW, TZ, "4w");
+    expect(p.vo2max).toEqual([{ date: "2026-10-13", value: 56 }]);
+    expect(p.whoopAge).toEqual([{ date: "2026-10-18", value: 21.6 }]);
   });
 
   it("computes swim pace in seconds per 100 yd and skips entries without distance", async () => {
@@ -53,9 +63,9 @@ describe("getTrainingProgress", () => {
 
   it("limits every series to the range and includes archived exercises", async () => {
     await cardio("bike", "2026-09-07", 3600, { avgWatts: 150 });
-    await db.insert(weeklyMetrics).values([
-      { weekStart: "2026-09-07", vo2max: 50, whoopAge: 30 },
-      { weekStart: "2026-10-19", vo2max: 52, whoopAge: null },
+    await db.insert(metricReadings).values([
+      { localDate: "2026-09-07", vo2max: 50, whoopAge: 30 },
+      { localDate: "2026-10-19", vo2max: 52, whoopAge: null },
     ]);
     const [ex] = await db.insert(exercises).values({ name: "Old Lift", category: "strength", archived: true }).returning();
     const [oldS] = await db.insert(strengthSessions).values({ startedAt: new Date("2026-09-07T12:00:00Z"), localDate: "2026-09-07" }).returning();

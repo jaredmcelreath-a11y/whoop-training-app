@@ -5,7 +5,7 @@
  */
 import { and, asc, desc, eq, gte, isNotNull, lt, lte, sql } from "drizzle-orm";
 import type { Db } from "@/db/client";
-import { cardioEntries, planSettings, raceProjections, weeklyMetrics, workouts } from "@/db/schema";
+import { cardioEntries, planSettings, raceProjections, metricReadings, workouts } from "@/db/schema";
 import { notDismissed } from "@/lib/log/dismissed";
 import { localDateAtOffset } from "./inputs";
 import { project, type ProjectionInputs } from "@/lib/engine/race-projection";
@@ -116,10 +116,10 @@ export async function projectionInputs(db: Db, weekStart: string, tz: string, th
     )
     .map(session);
   const [vo2] = await db
-    .select({ vo2max: weeklyMetrics.vo2max })
-    .from(weeklyMetrics)
-    .where(and(gte(weeklyMetrics.weekStart, from), lte(weeklyMetrics.weekStart, to), isNotNull(weeklyMetrics.vo2max)))
-    .orderBy(desc(weeklyMetrics.weekStart))
+    .select({ vo2max: metricReadings.vo2max })
+    .from(metricReadings)
+    .where(and(gte(metricReadings.localDate, from), lte(metricReadings.localDate, to), isNotNull(metricReadings.vo2max)))
+    .orderBy(desc(metricReadings.localDate))
     .limit(1);
   // Indoor rides with watts, oldest first: the first minSessions set the baseline for the rest.
   const indoorRides = await db

@@ -159,11 +159,16 @@ describe("IngestPayload", () => {
   it("accepts a valid payload", () => {
     expect(IngestPayload.safeParse(ok).success).toBe(true);
   });
-  it("rejects 0 or 4 days, duplicate dates, fake dates, negatives and absurd values", () => {
+  it("takes today and the 7 days before it, so food logged late still arrives", () => {
+    const d = (date: string) => ({ date, totals: {} });
+    const eight = ["01", "02", "03", "04", "05", "06", "07", "08"].map((x) => d(`2026-03-${x}`));
+    expect(IngestPayload.safeParse({ ...ok, days: eight }).success).toBe(true);
+  });
+  it("rejects 0 or 9 days, duplicate dates, fake dates, negatives and absurd values", () => {
     const d = (date: string) => ({ date, totals: {} });
     expect(IngestPayload.safeParse({ ...ok, days: [] }).success).toBe(false);
     expect(
-      IngestPayload.safeParse({ ...ok, days: ["01", "02", "03", "04"].map((x) => d(`2026-03-${x}`)) }).success,
+      IngestPayload.safeParse({ ...ok, days: ["01", "02", "03", "04", "05", "06", "07", "08", "09"].map((x) => d(`2026-03-${x}`)) }).success,
     ).toBe(false);
     expect(IngestPayload.safeParse({ ...ok, days: [d("2026-03-02"), d("2026-03-02")] }).success).toBe(false);
     expect(IngestPayload.safeParse({ ...ok, days: [d("2026-02-30")] }).success).toBe(false);

@@ -2,7 +2,7 @@
 
 import { useActionState } from "react";
 import { keepInputOnSubmit } from "@/components/keep-input";
-import { logWeekly, logWeight, type FormState } from "./actions";
+import { logVo2, logWeight, logWhoopAge, type FormState } from "./actions";
 import styles from "./log.module.css";
 
 function Status({ state, pending }: { state: FormState; pending: boolean }) {
@@ -53,8 +53,15 @@ export function WeightForm() {
   );
 }
 
-export function WeeklyForm({ vo2max, whoopAge }: { vo2max: number | null; whoopAge: number | null }) {
-  const [state, action, pending] = useActionState(logWeekly, {});
+const READING = {
+  vo2max: { action: logVo2, label: "VO2 Max", placeholder: "e.g. 48" },
+  whoopAge: { action: logWhoopAge, label: "WHOOP Age", placeholder: "e.g. 27.4" },
+} as const;
+
+/** One WHOOP Healthspan number, saved for today on its own, so the other keeps its own date. */
+export function ReadingForm({ metric }: { metric: keyof typeof READING }) {
+  const r = READING[metric];
+  const [state, action, pending] = useActionState(r.action, {});
   return (
     <form
       key={state.savedAt ?? 0}
@@ -62,35 +69,20 @@ export function WeeklyForm({ vo2max, whoopAge }: { vo2max: number | null; whoopA
       onSubmit={keepInputOnSubmit(action)}
       className={styles.form}
     >
-      <p className={styles.label}>Once a week, from the WHOOP app&apos;s Healthspan screen.</p>
-      <div className={styles.row}>
-        <label className={styles.field}>
-          <span className={styles.label}>VO2 Max</span>
-          <input
-            name="vo2max"
-            type="text"
-            inputMode="decimal"
-            autoComplete="off"
-            defaultValue={vo2max ?? ""}
-            placeholder="e.g. 48"
-            className={styles.input}
-          />
-        </label>
-        <label className={styles.field}>
-          <span className={styles.label}>WHOOP Age</span>
-          <input
-            name="whoopAge"
-            type="text"
-            inputMode="decimal"
-            autoComplete="off"
-            defaultValue={whoopAge ?? ""}
-            placeholder="e.g. 27.4"
-            className={styles.input}
-          />
-        </label>
-      </div>
+      <label className={styles.field}>
+        <span className={styles.label}>{r.label}, from the WHOOP app&apos;s Healthspan screen</span>
+        <input
+          name={metric}
+          type="text"
+          inputMode="decimal"
+          autoComplete="off"
+          placeholder={r.placeholder}
+          className={styles.input}
+          required
+        />
+      </label>
       <button type="submit" className={styles.primary} disabled={pending}>
-        {pending ? "Saving…" : "Save This Week"}
+        {pending ? "Saving…" : `Save ${r.label}`}
       </button>
       <Status state={state} pending={pending} />
     </form>

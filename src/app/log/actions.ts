@@ -4,11 +4,11 @@ import { revalidatePath } from "next/cache";
 import { getDb } from "@/db/client";
 import { requireSession } from "@/lib/auth/session";
 import { getEnv } from "@/lib/env";
-import { upsertWeekly, upsertWeight } from "@/lib/log/body";
+import { upsertReading, upsertWeight } from "@/lib/log/body";
 import { localDate } from "@/lib/log/dates";
 import { dismissWorkout } from "@/lib/log/log-boxes";
 import { parseNumber } from "@/lib/log/units";
-import { WeeklyInput, WeightInput, formError } from "@/lib/log/validate";
+import { Vo2Input, WeightInput, WhoopAgeInput, formError } from "@/lib/log/validate";
 
 /** `savedAt` changes on every save; forms key on it to clear their fields. */
 export type FormState = { ok?: true; error?: string; savedAt?: number };
@@ -27,14 +27,21 @@ export async function logWeight(_prev: FormState, formData: FormData): Promise<F
   return done();
 }
 
-export async function logWeekly(_prev: FormState, formData: FormData): Promise<FormState> {
+/** VO2 max, dated today. WHOOP Age is its own form, so saving one never re-dates the other. */
+export async function logVo2(_prev: FormState, formData: FormData): Promise<FormState> {
   if (!(await requireSession())) return { error: "Not signed in" };
-  const parsed = WeeklyInput.safeParse({
-    vo2max: parseNumber(formData.get("vo2max")),
-    whoopAge: parseNumber(formData.get("whoopAge")),
-  });
+  const parsed = Vo2Input.safeParse({ vo2max: parseNumber(formData.get("vo2max")) });
   if (!parsed.success) return { error: formError(parsed.error) };
-  await upsertWeekly(getDb(), localDate(new Date(), getEnv().OWNER_TZ), parsed.data);
+  await upsertReading(getDb(), localDate(new Date(), getEnv().OWNER_TZ), { vo2max: parsed.data.vo2max });
+  return done();
+}
+
+/** WHOOP Age, dated today. */
+export async function logWhoopAge(_prev: FormState, formData: FormData): Promise<FormState> {
+  if (!(await requireSession())) return { error: "Not signed in" };
+  const parsed = WhoopAgeInput.safeParse({ whoopAge: parseNumber(formData.get("whoopAge")) });
+  if (!parsed.success) return { error: formError(parsed.error) };
+  await upsertReading(getDb(), localDate(new Date(), getEnv().OWNER_TZ), { whoopAge: parsed.data.whoopAge });
   return done();
 }
 

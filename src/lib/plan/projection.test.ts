@@ -1,7 +1,7 @@
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { Db } from "@/db/client";
 import { createTestDb } from "@/db/test-db";
-import { cardioEntries, dismissedWorkouts, planSettings, raceProjections, weeklyMetrics, workouts } from "@/db/schema";
+import { cardioEntries, dismissedWorkouts, planSettings, raceProjections, metricReadings, workouts } from "@/db/schema";
 import { addDays } from "@/lib/log/dates";
 import { getPlanSettings, updatePlanSettings } from "./settings";
 import {
@@ -26,7 +26,7 @@ beforeAll(async () => {
   db = await createTestDb();
 });
 beforeEach(async () => {
-  for (const t of [raceProjections, dismissedWorkouts, cardioEntries, workouts, weeklyMetrics, planSettings]) await db.delete(t);
+  for (const t of [raceProjections, dismissedWorkouts, cardioEntries, workouts, metricReadings, planSettings]) await db.delete(t);
   await getPlanSettings(db, NOW, TZ);
 });
 
@@ -64,10 +64,10 @@ describe("projectionInputs", () => {
 
   it("ignores training and VO2 max older than the look-back window", async () => {
     await log("swim", addDays(WEEK, -50), 1000 * YD, 1200);
-    await db.insert(weeklyMetrics).values({ weekStart: addDays(WEEK, -49), vo2max: 40, whoopAge: null });
+    await db.insert(metricReadings).values({ localDate: addDays(WEEK, -49), vo2max: 40, whoopAge: null });
     const old = await projectionInputs(db, WEEK, TZ);
     expect([old.swims.length, old.vo2max]).toEqual([0, null]);
-    await db.insert(weeklyMetrics).values({ weekStart: addDays(WEEK, -7), vo2max: 44, whoopAge: null });
+    await db.insert(metricReadings).values({ localDate: addDays(WEEK, -7), vo2max: 44, whoopAge: null });
     expect((await projectionInputs(db, WEEK, TZ)).vo2max).toBe(44);
   });
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   CardioInput, LabInput, PAIN_AREAS, PainInput, ScanInput, SetInput,
-  SweatInput, WeeklyInput, WeightInput, formError,
+  SweatInput, Vo2Input, WeightInput, WhoopAgeInput, formError,
 } from "./validate";
 import { parseNumber } from "./units";
 
@@ -63,11 +63,14 @@ describe("PainInput", () => {
   });
 });
 
-describe("WeeklyInput", () => {
-  it("needs at least one", () => {
-    expect(WeeklyInput.safeParse({ vo2max: null, whoopAge: null }).success).toBe(false);
-    expect(WeeklyInput.safeParse({ vo2max: 50, whoopAge: null }).success).toBe(true);
-    expect(WeeklyInput.safeParse({ vo2max: 10, whoopAge: null }).success).toBe(false);
+describe("Vo2Input and WhoopAgeInput", () => {
+  it("each takes one number in range", () => {
+    expect(Vo2Input.safeParse({ vo2max: 57 }).success).toBe(true);
+    expect(Vo2Input.safeParse({ vo2max: null }).success).toBe(false);
+    expect(Vo2Input.safeParse({ vo2max: 10 }).success).toBe(false);
+    expect(WhoopAgeInput.safeParse({ whoopAge: 21.6 }).success).toBe(true);
+    expect(WhoopAgeInput.safeParse({ whoopAge: null }).success).toBe(false);
+    expect(WhoopAgeInput.safeParse({ whoopAge: 5 }).success).toBe(false);
   });
 });
 

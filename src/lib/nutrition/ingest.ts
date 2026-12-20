@@ -12,7 +12,8 @@ export const MAX_ENERGY_KCAL = 15000;
 export const MAX_WATER_ML = 15000;
 export const MAX_MACRO_G = 2000;
 export const MAX_MICRO = 100000; // in each micro's canonical unit
-export const MAX_DAYS = 3;
+/** Today and the 7 days before it: a later send fixes food logged late or a send that never ran. */
+export const MAX_DAYS = 8;
 export const MAX_BODY_BYTES = 65536;
 /** At most this many unknown keys are echoed back; `ignoredKeyCount` has the full count. */
 export const MAX_IGNORED_KEYS = 20;

@@ -2,20 +2,22 @@ import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import type { Db } from "@/db/client";
 import { createTestDb } from "@/db/test-db";
 import { cardioEntries, workouts } from "@/db/schema";
-import { dismissWorkout, unlinkedWhoopCardio, weeklyBoxOpen, whoopPrefill } from "./log-boxes";
+import { dismissWorkout, unlinkedWhoopCardio, readingBoxOpen, whoopPrefill } from "./log-boxes";
 
-describe("weeklyBoxOpen", () => {
+describe("readingBoxOpen", () => {
   // 2026-03-02 is a Monday; 03-03 Tuesday; 03-04 Wednesday; 03-08 Sunday.
-  it("is open when nothing is saved this week", () => {
-    expect(weeklyBoxOpen(null, "2026-03-04")).toBe(true);
+  it("is open with no reading yet, or none in the last week", () => {
+    expect(readingBoxOpen(null, "2026-03-04")).toBe(true);
+    expect(readingBoxOpen("2026-02-25", "2026-03-04")).toBe(true);
+    expect(readingBoxOpen("2026-02-26", "2026-03-04")).toBe(false);
   });
-  it("reopens on Tuesday and Sunday until a value is saved that day", () => {
-    expect(weeklyBoxOpen({ updatedLocalDate: "2026-03-02" }, "2026-03-03")).toBe(true);
-    expect(weeklyBoxOpen({ updatedLocalDate: "2026-03-03" }, "2026-03-03")).toBe(false);
-    expect(weeklyBoxOpen({ updatedLocalDate: "2026-03-03" }, "2026-03-08")).toBe(true);
+  it("reopens on Tuesday and Sunday until a reading is saved that day", () => {
+    expect(readingBoxOpen("2026-03-02", "2026-03-03")).toBe(true);
+    expect(readingBoxOpen("2026-03-03", "2026-03-03")).toBe(false);
+    expect(readingBoxOpen("2026-03-03", "2026-03-08")).toBe(true);
   });
   it("stays collapsed on other days once saved", () => {
-    expect(weeklyBoxOpen({ updatedLocalDate: "2026-03-03" }, "2026-03-04")).toBe(false);
+    expect(readingBoxOpen("2026-03-03", "2026-03-04")).toBe(false);
   });
 });
 

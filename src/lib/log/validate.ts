@@ -89,13 +89,8 @@ export const PainInput = z.object({
 });
 export type PainInput = z.infer<typeof PainInput>;
 
-export const WeeklyInput = z
-  .object({ vo2max: optNum(20, 90), whoopAge: optNum(10, 100) })
-  .refine((v) => v.vo2max !== null || v.whoopAge !== null, {
-    message: "enter vo2max or whoopAge",
-    path: ["vo2max"],
-  });
-export type WeeklyInput = z.infer<typeof WeeklyInput>;
+export const Vo2Input = z.object({ vo2max: num(20, 90) });
+export const WhoopAgeInput = z.object({ whoopAge: num(10, 100) });
 
 const optional = (min: number, max: number) => num(min, max).nullish();
 
