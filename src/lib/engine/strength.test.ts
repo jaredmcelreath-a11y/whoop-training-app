@@ -148,6 +148,45 @@ describe("prescribe", () => {
   });
 });
 
+describe("prescribe: core ladders", () => {
+  const logged = (entries: [string, number[]][]) =>
+    new Map(entries.map(([name, reps]) => [name, { date: "2026-12-17", sets: reps.map((r) => ({ reps: r, weightLb: null })) }]));
+  const atTop = logged([["Plank", [40, 40]], ["Dead Bug", [12, 12]]]);
+
+  it("starts at the first rung of all three ladders", () => {
+    const out = prescribe(TEMPLATES.core, new Map(), base);
+    expect(out.map((r) => r.exercise)).toEqual(["Plank", "Dead Bug", "Side Plank"]);
+    expect(out.map((r) => r.ladder)).toEqual(["front", "deadBug", "side"]);
+  });
+
+  it("moves up a rung once every set hit the top", () => {
+    const out = prescribe(TEMPLATES.core, atTop, base);
+    expect(out.map((r) => [r.exercise, r.repRange, r.unit, r.sets])).toEqual([
+      ["Long-Lever Plank", [20, 40], "seconds", 2],
+      ["Weighted Dead Bug", [8, 12], undefined, 2],
+      ["Side Plank", [20, 40], "seconds", 2],
+    ]);
+    for (const r of out) expect(r.ruleIds).toContain("core.progression");
+    expect(out[0].note).toBe("New step: Long-Lever Plank. Start at 20 seconds and build to 40.");
+  });
+
+  it("holds the rung in a recovery week or taper", () => {
+    for (const opts of [{ ...base, recoveryWeek: true }, { ...base, taper: true }]) {
+      const out = prescribe(TEMPLATES.core, atTop, opts);
+      expect(out.map((r) => r.exercise)).toEqual(["Plank", "Dead Bug", "Side Plank"]);
+      expect(out[0].sets).toBe(prescribe(TEMPLATES.core, new Map(), opts)[0].sets);
+    }
+  });
+
+  it("notes per-side rungs and the top rung", () => {
+    const [, , side] = prescribe(TEMPLATES.core, new Map(), base);
+    expect(side.note).toMatch(/each side/);
+    const [front] = prescribe(TEMPLATES.core, logged([["Body Saw", [12, 12]]]), base);
+    expect(front.exercise).toBe("Body Saw");
+    expect(front.note).toMatch(/slow every rep down/);
+  });
+});
+
 describe("suggestLoad", () => {
   const range: [number, number] = [6, 10];
   it("steps up from a session that hit the top on every set", () => {

@@ -18,7 +18,7 @@ import { readiness, type Readiness } from "@/lib/engine/readiness";
 import { RULES } from "@/lib/engine/rules/catalog";
 import { dayType, strainTarget, type DayType, type StrainTarget } from "@/lib/engine/strain-target";
 import { buildProgress, runFocusWeek, seasonCalendar, weeklyTargets, type SeasonCalendar, type WeeklyTargets } from "@/lib/engine/season";
-import { PLYO, prescribe, suggestLoad, TEMPLATES, type History, type Prescription, type TemplateItem } from "@/lib/engine/strength";
+import { corePrescription, PLYO, prescribe, suggestLoad, TEMPLATES, type History, type Prescription, type TemplateItem } from "@/lib/engine/strength";
 import { buildWeek, type PlannedSessionDraft, type StrengthTemplate } from "@/lib/engine/week";
 import { buildFitnessWeek, fitnessCardioMin, type FitnessCardioKind } from "@/lib/engine/week-fitness";
 import { addDays, localDate, noonOf, weekStart as weekStartOf, zonedLocalToUtc } from "@/lib/log/dates";
@@ -37,6 +37,7 @@ import {
   type Span,
 } from "./inputs";
 import { getWearable } from "@/lib/wearable";
+import { CORE_LADDERS } from "@/lib/engine/core-ladder";
 import { getPlanSettings, type PlanSettings } from "./settings";
 
 const DAYS_PER_WEEK = 7;
@@ -105,7 +106,8 @@ function rowsOfWeek(db: Db, ws: string) {
 
 /** last-time history for every exercise in `items`, keyed by exercise name. */
 async function strengthHistory(db: Db, items: TemplateItem[]): Promise<Map<string, History>> {
-  const names = [...new Set(items.map((i) => i.exercise))];
+  // A core ladder slot needs every rung's history to tell which rung is current.
+  const names = [...new Set(items.flatMap((i) => (i.ladder ? CORE_LADDERS[i.ladder].map((r) => r.exercise) : [i.exercise])))];
   const rows = await db.select({ id: exercises.id, name: exercises.name }).from(exercises).where(inArray(exercises.name, names));
   const map = new Map<string, History>();
   for (const r of rows) map.set(r.name, await lastTime(db, r.id));
@@ -1058,9 +1060,28 @@ export async function todayPrescription(
       .filter((s) => LIFT_KINDS.has(s.kind) && !s.completedRef?.startsWith(STRENGTH_REF) && (planRef === null || s.id === planRef))
       .flatMap((s) => (s.details.prescription as Prescription[] | undefined) ?? []);
     const byName = await ensureExercisesByName(db, lines.map((p) => p.exercise));
+    // History only: a plain lookup, so a rung the owner archived stays archived (ensure un-archives).
+    const ladderNames = [...new Set(lines.flatMap((p) => (p.ladder ? CORE_LADDERS[p.ladder].map((r) => r.exercise) : [])))];
+    const rungIds = new Map(
+      ladderNames.length
+        ? (await db.select({ id: exercises.id, name: exercises.name }).from(exercises).where(inArray(exercises.name, ladderNames))).map((r) => [r.name, r.id])
+        : [],
+    );
     const increments = await exerciseIncrements(db);
     const out: Prescription[] = [];
     for (const p of lines) {
+      if (p.ladder) {
+        // core.progression: a rung earned since the week was built shows up on the next core day.
+        const history = new Map<string, History>();
+        for (const r of CORE_LADDERS[p.ladder]) {
+          const id = rungIds.get(r.exercise);
+          history.set(r.exercise, id ? await lastTime(db, id, currentSessionId) : null);
+        }
+        const taper = p.ruleIds.includes("strength.taper");
+        const recoveryWeek = !taper && p.ruleIds.includes("season.recoveryWeek");
+        out.push(corePrescription(p.ladder, history, { taper, recoveryWeek, jointStatus: "unrestricted", sets: p.sets }));
+        continue;
+      }
       if (!p.ruleIds.includes("strength.progression")) {
         out.push(p);
         continue;

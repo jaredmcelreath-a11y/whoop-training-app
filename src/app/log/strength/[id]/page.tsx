@@ -18,6 +18,7 @@ import {
   parseExList,
   plannedRowCount,
   setRowKey,
+  setUnitLabel,
   shortDate,
   tagLine,
   targetLine,
@@ -105,7 +106,7 @@ async function Workout({
                 {mine.map((s) => (
                   <li key={s.id} className={styles.setLine}>
                     <span className={styles.setNum}>{s.setIndex + 1}</span>
-                    <span className={styles.setVal}>{s.reps} reps</span>
+                    <span className={styles.setVal}>{s.reps} {setUnitLabel(b.name)}</span>
                     <span className={styles.setVal}>
                       {s.weightLb === null ? "BW" : `${s.weightLb} lb`}
                     </span>

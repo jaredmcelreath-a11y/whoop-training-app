@@ -42,6 +42,14 @@ export const DEFAULT_EXERCISES: { name: string; category: Category; pattern: Pat
   { name: "Bent-Knee Calf Raise", category: "bodyweight", pattern: null },
   { name: "Plank", category: "core", pattern: null },
   { name: "Dead Bug", category: "core", pattern: null },
+  { name: "Long-Lever Plank", category: "core", pattern: null },
+  { name: "Plank Shoulder Tap", category: "core", pattern: null },
+  { name: "Body Saw", category: "core", pattern: null },
+  { name: "Weighted Dead Bug", category: "core", pattern: null },
+  { name: "Hollow Body Hold", category: "core", pattern: null },
+  { name: "Side Plank", category: "core", pattern: null },
+  { name: "Side Plank Leg Raise", category: "core", pattern: null },
+  { name: "Side Plank Reach-Through", category: "core", pattern: null },
 ];
 
 // Whole words only: "pressdown" is not a press and "narrow" is not a row.

@@ -16,6 +16,7 @@
  * Upper A + Upper B give every upper muscle 10-14 effective sets a week, trained in both sessions
  * (strength.volume, strength.frequency). The Lower day is the one main lower session a week.
  */
+import { CORE_LADDERS, pickRung, rungRange, type CoreLadderId } from "@/lib/engine/core-ladder";
 import { RULES, type RuleId } from "@/lib/engine/rules/catalog";
 import { classifyExercise, DEFAULT_EXERCISES } from "@/lib/log/exercise-catalog";
 import type { PlanSettings } from "@/lib/plan/settings";
@@ -27,9 +28,11 @@ export type TemplateItem = {
   muscles: string[];
   secondary?: string[];
   unit?: "reps" | "seconds";
+  /** Core: the ladder this slot climbs; `exercise` is its first rung. */
+  ladder?: CoreLadderId;
 };
 export type TemplateName = "upperA" | "lower" | "upperB" | "lowerLeg" | "core";
-export type History = { sets: { reps: number; weightLb: number | null }[] } | null;
+export type History = { date?: string; sets: { reps: number; weightLb: number | null }[] } | null;
 export type PrescribeOpts = { recoveryWeek: boolean; taper: boolean; jointStatus: PlanSettings["jointStatus"] };
 export type Prescription = {
   exercise: string;
@@ -38,6 +41,8 @@ export type Prescription = {
   targetWeightLb: number | null;
   note: string;
   ruleIds: string[];
+  unit?: "seconds";
+  ladder?: CoreLadderId;
 };
 
 const LL = RULES["lower_leg.block"].params;
@@ -87,7 +92,10 @@ export const TEMPLATES: Record<TemplateName, TemplateItem[]> = {
     item("Straight-Knee Calf Raise", LL.gastrocSets, ["gastrocnemius"]),
     item("Bent-Knee Calf Raise", LL.soleusSets, ["soleus"]),
   ],
-  core: [item("Plank", ST.core.sets, ["core"], undefined, "seconds"), item("Dead Bug", ST.core.sets, ["core"])],
+  core: (Object.keys(CORE_LADDERS) as CoreLadderId[]).map((ladder) => {
+    const first = CORE_LADDERS[ladder][0];
+    return { ...item(first.exercise, ST.core.sets, ["core"], undefined, first.unit), ladder };
+  }),
 };
 
 /** Plyometrics for the Lower day; prescribe() drops them unless the joint status allows plyo. */
@@ -147,6 +155,50 @@ export function suggestLoad(
   return { targetWeightLb: lastWeight, note: `Keep ${lastWeight} lb and aim for more reps on every set (target ${range[1]}).` };
 }
 
+/**
+ * One core ladder's line (core.progression): the rung pickRung chooses from history, holding the
+ * rung in a taper or recovery week. `sets` is already scaled for the week.
+ */
+export function corePrescription(
+  ladder: CoreLadderId,
+  history: Map<string, History>,
+  opts: PrescribeOpts & { sets: number },
+): Prescription {
+  const hold = opts.taper || opts.recoveryWeek;
+  const dated = new Map(
+    CORE_LADDERS[ladder].map((r) => {
+      const h = history.get(r.exercise);
+      return [r.exercise, h ? { date: h.date ?? "", sets: h.sets } : null] as const;
+    }),
+  );
+  const { rung, index, movedUp } = pickRung(ladder, dated, { hold, sets: opts.sets });
+  const range = rungRange(rung);
+  const seconds = rung.unit === "seconds";
+  const side = rung.perSide ? " each side" : "";
+  const last = dated.get(rung.exercise);
+  const atTop = !!last && last.sets.length >= opts.sets && last.sets.every((x) => x.reps >= range[1]);
+  const note = movedUp
+    ? `New step: ${rung.exercise}. Start at ${range[0]}${seconds ? " seconds" : " reps"}${side} and build to ${range[1]}.`
+    : index === CORE_LADDERS[ladder].length - 1 && atTop
+      ? `Top step: slow every rep down rather than adding more${seconds ? " time" : " reps"}.`
+      : seconds
+        ? `Hold ${dash(range)} seconds${side}; add time when it feels easy.`
+        : `${dash(range)} slow reps${side}; add reps when it feels easy.`;
+  const ruleIds: RuleId[] = ["strength.volume", "strength.template", "core.progression"];
+  if (opts.taper) ruleIds.push("strength.taper");
+  else if (opts.recoveryWeek) ruleIds.push("season.recoveryWeek");
+  return {
+    exercise: rung.exercise,
+    sets: opts.sets,
+    repRange: range,
+    targetWeightLb: null,
+    note,
+    ruleIds,
+    ...(seconds ? { unit: "seconds" as const } : {}),
+    ladder,
+  };
+}
+
 /** `increments` maps an exercise name to its load step in lb (default strength.progression.defaultIncrementLb). */
 export function prescribe(
   template: TemplateItem[],
@@ -183,6 +235,10 @@ export function prescribe(
         note: "Bodyweight; stop while every rep is still crisp.",
         ruleIds,
       });
+      continue;
+    }
+    if (it.ladder) {
+      out.push(corePrescription(it.ladder, history, { ...opts, sets }));
       continue;
     }
     if (isCore) {

@@ -9,6 +9,7 @@ import {
   setRowKey,
   shortDate,
   tagLine,
+  setUnitLabel,
   targetLine,
   workoutBlocks,
 } from "./strength-view";
@@ -136,6 +137,19 @@ describe("targetLine", () => {
       "Target: 2 sets × 20–40 sec",
     ));
   it("says one set in the singular", () => expect(targetLine({ ...p, sets: 1 })).toBe("Target: 1 set × 6–10 reps"));
+  it("reads seconds from the unit, whatever the note says", () =>
+    expect(targetLine({ ...p, exercise: "Long-Lever Plank", sets: 2, repRange: [20, 40], unit: "seconds", note: "New step: Long-Lever Plank." })).toBe(
+      "Target: 2 sets × 20–40 sec",
+    ));
+});
+
+describe("setUnitLabel", () => {
+  it("is sec for holds and reps for the rest", () => {
+    expect(setUnitLabel("Side Plank")).toBe("sec");
+    expect(setUnitLabel("Plank")).toBe("sec");
+    expect(setUnitLabel("Dead Bug")).toBe("reps");
+    expect(setUnitLabel("Lat Pulldown")).toBe("reps");
+  });
 });
 
 describe("tagLine", () => {

@@ -2,6 +2,7 @@
 
 import { z } from "zod";
 import type { Prescription } from "@/lib/engine/strength";
+import { HOLD_EXERCISES } from "@/lib/engine/core-ladder";
 import { CATEGORY_LABEL, type Category, type Pattern } from "./exercise-catalog";
 
 type LoggedSet = { reps: number; weightLb: number | null };
@@ -88,8 +89,14 @@ export function plannedRowCount(planned: Prescription | null, savedSets: number)
 }
 
 /** "Target: 3 sets × 6–10 reps", or "× 20–40 sec" for a timed hold. */
+/** What a logged set's number counts for this exercise: seconds for a hold, else reps. */
+export function setUnitLabel(exercise: string): "sec" | "reps" {
+  return HOLD_EXERCISES.has(exercise) ? "sec" : "reps";
+}
+
 export function targetLine(p: Prescription): string {
-  const unit = /^Hold\b/.test(p.note) ? "sec" : "reps";
+  // Lines saved before core.progression carry no unit; their hold notes start with "Hold".
+  const unit = p.unit === "seconds" || /^Hold\b/.test(p.note) ? "sec" : "reps";
   return `Target: ${p.sets} ${p.sets === 1 ? "set" : "sets"} × ${p.repRange[0]}–${p.repRange[1]} ${unit}`;
 }
 

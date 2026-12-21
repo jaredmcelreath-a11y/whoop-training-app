@@ -1716,6 +1716,19 @@ export const RULES = deepFreeze({
       "Every number here is coaching practice, not a tested value: core volume and holds, the higher rep range for calf and tibialis work, the plyometric dose and the 22-set session cap (a time budget for someone also training for endurance). The 0.5 credit for helper muscles is practice: the Pelland et al. preprint modelled a 0.5 fractional-set scheme alongside others, but we could not confirm the final paper, so it is not cited as support. Calf and tibialis lifts use the upper-body progression step because they are small muscles.",
   }),
 
+  "core.progression": rule<Record<string, never>>({
+    id: "core.progression",
+    area: "strength",
+    statement:
+      "Core climbs three ladders of harder variations: front, dead bug and side. When every set of the last session hit the top of the range, the next session moves up a rung. Taper and recovery weeks hold the rung.",
+    why: "Like the lifts, the trunk keeps getting stronger only while the work gets harder, without longer sessions.",
+    params: {},
+    evidence: "practice",
+    citations: [],
+    caveat:
+      "Progressive overload is well supported for muscle in general; these rungs and the step-up threshold are coaching practice, not tested values.",
+  }),
+
   "strength.taper": rule<StrengthTaperParams>({
     id: "strength.taper",
     area: "strength",

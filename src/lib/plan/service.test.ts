@@ -19,7 +19,7 @@ import {
 } from "@/db/schema";
 import { NOT_ENOUGH_DATA } from "@/lib/engine/adapt";
 import { addDays, localDate, weekStart, zonedLocalToUtc } from "@/lib/log/dates";
-import { NO_PLAN, ensureDefaultExercises, finishSession } from "@/lib/log/strength";
+import { NO_PLAN, ensureDefaultExercises, ensureExercisesByName, finishSession } from "@/lib/log/strength";
 import { dismissWorkout } from "@/lib/log/log-boxes";
 import { getPlanSettings, updatePlanSettings } from "./settings";
 import { seasonCalendar, weeklyTargets } from "@/lib/engine/season";
@@ -1333,6 +1333,55 @@ describe("todayPrescription", () => {
     );
     const rx = await todayPrescription(db, day.localDate, noon(day.localDate), TZ);
     expect(rx.find((p) => p.exercise === "Lat Pulldown")).toMatchObject({ targetWeightLb: 105, repRange: [6, 10] });
+  });
+
+  it("re-picks the core rung from the latest session, excluding the open one", async () => {
+    await setup();
+    await ensureDefaultExercises(db);
+    const day = await liftDay("upperA") ?? (await liftDay("upperB"));
+    const coreRow = (await db.select().from(plannedSessions).where(eq(plannedSessions.localDate, day.localDate))).find((r) => r.kind === "core");
+    expect(coreRow).toBeDefined();
+    const [plank] = await db.select().from(exercises).where(eq(exercises.name, "Plank"));
+    const logPlank = async (date: string, reps: number[]) => {
+      const [s] = await db.insert(strengthSessions).values({ startedAt: noon(date), localDate: date }).returning();
+      await db.insert(strengthSets).values(
+        reps.map((r, i) => ({ clientId: crypto.randomUUID(), sessionId: s.id, exerciseId: plank.id, setIndex: i, reps: r, weightLb: null, completedAt: noon(date) })),
+      );
+      return s.id;
+    };
+    // Invented: the day before, after the week was built, both planks at 40 s.
+    await logPlank(addDays(day.localDate, -1), [40, 40]);
+    const rx = await todayPrescription(db, day.localDate, noon(day.localDate), TZ);
+    expect(rx.find((p) => p.ladder === "front")).toMatchObject({ exercise: "Long-Lever Plank", unit: "seconds" });
+    // The open session's own sets do not count: Long-Lever Plank at the top in this very workout
+    // must not jump the plan to the next rung while it is being logged.
+    const [lever] = await ensureExercisesByName(db, ["Long-Lever Plank"]).then((m) => [m.get("Long-Lever Plank")!]);
+    const [open] = await db.insert(strengthSessions).values({ startedAt: noon(day.localDate), localDate: day.localDate }).returning();
+    await db.insert(strengthSets).values(
+      [0, 1].map((i) => ({ clientId: crypto.randomUUID(), sessionId: open.id, exerciseId: lever.id, setIndex: i, reps: 40, weightLb: null, completedAt: noon(day.localDate) })),
+    );
+    const again = await todayPrescription(db, day.localDate, noon(day.localDate), TZ, open.id);
+    expect(again.find((p) => p.ladder === "front")?.exercise).toBe("Long-Lever Plank");
+  });
+
+  it("opening a core workout leaves archived rungs archived", async () => {
+    await setup();
+    await ensureDefaultExercises(db);
+    const day = await liftDay("upperA") ?? (await liftDay("upperB"));
+    await db.update(exercises).set({ archived: true }).where(eq(exercises.name, "Body Saw"));
+    await todayPrescription(db, day.localDate, noon(day.localDate), TZ);
+    const [saw] = await db.select().from(exercises).where(eq(exercises.name, "Body Saw"));
+    expect(saw.archived).toBe(true);
+  });
+
+  it("passes an old core line without a ladder through unchanged", async () => {
+    await setup();
+    const day = await liftDay("upperA") ?? (await liftDay("upperB"));
+    const [coreRow] = (await db.select().from(plannedSessions).where(eq(plannedSessions.localDate, day.localDate))).filter((r) => r.kind === "core");
+    const old = { exercise: "Plank", sets: 2, repRange: [20, 40], targetWeightLb: null, note: "Hold 20–40 seconds; add time when it feels easy.", ruleIds: ["strength.volume", "strength.template"] };
+    await db.update(plannedSessions).set({ details: { ...(coreRow.details as object), prescription: [old] } }).where(eq(plannedSessions.id, coreRow.id));
+    const rx = await todayPrescription(db, day.localDate, noon(day.localDate), TZ);
+    expect(rx).toContainEqual(old);
   });
 
   it("still serves a lift checked off by hand", async () => {
