@@ -27,6 +27,7 @@ import {
 import { deleteWorkout, finishWorkout, removeSetAction } from "../actions";
 import styles from "../strength.module.css";
 import { DeleteWorkoutButton, SetRow } from "./set-row";
+import { ExerciseCard } from "./exercise-card";
 import { ExercisePicker } from "./exercise-picker";
 import { PageSkeleton } from "@/components/ui/ui";
 import { getWearable } from "@/lib/wearable";
@@ -92,12 +93,9 @@ async function Workout({
         const weightLb = mine.length === 0 && b.planned?.targetWeightLb != null ? b.planned.targetWeightLb : next.weightLb;
         const rows = finished ? 0 : plannedRowCount(b.planned, mine.length);
         const ex = info.get(b.exerciseId);
-        return (
-          <section key={b.exerciseId} className={styles.card}>
-            <div className={styles.exHead}>
-              <h2 className={styles.exName}>{b.name}</h2>
-              {ex ? <span className={styles.exTag}>{tagLine(ex.category, ex.pattern)}</span> : null}
-            </div>
+        const tag = ex ? tagLine(ex.category, ex.pattern) : null;
+        const content = (
+          <>
             {b.planned ? <p className={styles.target}>{targetLine(b.planned)}</p> : null}
             {b.planned?.note ? <p className={styles.sub}>{b.planned.note}</p> : null}
             <p className={styles.last}>{formatLastTime(histories[i])}</p>
@@ -119,6 +117,7 @@ async function Workout({
                 ))}
               </ol>
             ) : null}
+            {rows > 0 && b.planned && mine.length >= b.planned.sets ? <p className={styles.sub}>Extra set, if you want one:</p> : null}
             {Array.from({ length: rows }, (_, r) => {
               const reps = next.reps ?? b.planned?.repRange[0] ?? null;
               return (
@@ -133,7 +132,29 @@ async function Workout({
                 />
               );
             })}
+          </>
+        );
+        // A finished workout is for reading back, so every card stays open.
+        return finished ? (
+          <section key={b.exerciseId} className={styles.card}>
+            <div className={styles.exHead}>
+              <h2 className={styles.exName}>{b.name}</h2>
+              {tag ? <span className={styles.exTag}>{tag}</span> : null}
+            </div>
+            {content}
           </section>
+        ) : (
+          <ExerciseCard
+            key={b.exerciseId}
+            sessionId={id}
+            exerciseId={b.exerciseId}
+            name={b.name}
+            tag={tag}
+            savedSets={mine.length}
+            plannedSets={b.planned?.sets ?? null}
+          >
+            {content}
+          </ExerciseCard>
         );
       })}
 

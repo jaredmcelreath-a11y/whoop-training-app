@@ -59,6 +59,59 @@
   min-width: 0;
 }
 
+/* An exercise that is done: one tappable line. */
+.closedCard {
+  padding: 0;
+}
+
+.closedHead {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 48px;
+  padding: 8px 14px;
+  border: 0;
+  background: transparent;
+  color: var(--sub);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.closedCheck {
+  flex: none;
+  color: var(--good);
+}
+
+.closedName {
+  flex: 1;
+  min-width: 0;
+  font-size: 16px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.closedStatus {
+  flex: none;
+  font-size: 13px;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+
+.closeCard {
+  width: 100%;
+  min-height: 44px;
+  margin-top: 8px;
+  border: 0;
+  background: transparent;
+  color: var(--sub);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
 .exTag {
   flex: none;
   font-size: 12px;
