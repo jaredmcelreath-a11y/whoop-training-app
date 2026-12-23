@@ -15,6 +15,7 @@ export const ouraWearable: Wearable = {
   label: "Oura",
   recoveryLabel: "Readiness",
   hasStrain: false,
+  hasActivity: true,
   syncKey: OURA_SYNC_KEY,
   connectPath: "/api/oura/connect",
 

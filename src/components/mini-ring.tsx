@@ -12,7 +12,7 @@ export function bandArc(low: number, high: number, max: number, circ: number): {
 }
 
 /**
- * A small ring beside the recovery ring (sleep or strain). `band`, when given, is drawn as a
+ * A small ring beside the recovery ring (sleep, strain or activity). `band`, when given, is drawn as a
  * wider translucent arc on the track: the strain target.
  */
 export function MiniRing({
@@ -28,7 +28,7 @@ export function MiniRing({
   value: number | null;
   max: number;
   display: string;
-  tone: "sleep" | "strain";
+  tone: "sleep" | "strain" | "activity";
   band: { low: number; high: number } | null;
   pendingLabel: string;
 }) {

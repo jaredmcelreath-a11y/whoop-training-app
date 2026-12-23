@@ -20,6 +20,8 @@ export interface Wearable {
   recoveryLabel: string;
   /** Whether it has a strain score (the Strain ring and strain target need one). */
   hasStrain: boolean;
+  /** Whether it has a daily activity score (the Activity ring). */
+  hasActivity: boolean;
   /** The sync_state key for its last sync. */
   syncKey: string;
   /** Where the connect/reconnect button goes to start OAuth. */

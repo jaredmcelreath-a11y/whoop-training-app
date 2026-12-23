@@ -3,6 +3,8 @@ import type { Db } from "@/db/client";
 import { cycles, recoveries, sleeps, syncState } from "@/db/schema";
 import { getWearable, type Wearable } from "@/lib/wearable";
 import { getWeightTrend } from "@/lib/log/body";
+import { localDate } from "@/lib/log/dates";
+import { getOuraActivity, type OuraActivity } from "@/lib/oura/activity";
 
 export type TodaySummary = {
   connection: "none" | "connected" | "needs_reconnect";
@@ -11,6 +13,8 @@ export type TodaySummary = {
   rhr: number | null;
   sleep: { asleepMin: number | null; needMin: number | null; performancePct: number | null; endedAt: Date } | null;
   dayStrain: number | null;
+  /** Same day as the recovery shown; null when the wearable has no activity score. */
+  activity: OuraActivity | null;
   lastSyncedAt: Date | null;
   weight: Awaited<ReturnType<typeof getWeightTrend>>;
 };
@@ -153,6 +157,7 @@ export async function getTodaySummary(
         }
       : null,
     dayStrain: cycle && cycle.scoreState === SCORED ? cycle.strain : null,
+    activity: cycle && wearable.hasActivity ? await getOuraActivity(db, localDate(cycle.start, tz)) : null,
     lastSyncedAt: sync?.lastSyncedAt ?? null,
     weight: await getWeightTrend(db, now, tz),
   };

@@ -15,6 +15,7 @@ export const whoopWearable: Wearable = {
   label: "WHOOP",
   recoveryLabel: "Recovery",
   hasStrain: true,
+  hasActivity: false,
   syncKey: "whoop",
   connectPath: "/api/whoop/connect",
 

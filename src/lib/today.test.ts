@@ -181,6 +181,7 @@ describe("getTodaySummary", () => {
       rhr: null,
       sleep: null,
       dayStrain: null,
+      activity: null,
       lastSyncedAt: null,
       weight: { latest: null, avg7: null, avg7Prev: null },
     });

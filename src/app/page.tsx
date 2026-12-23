@@ -12,7 +12,7 @@ import type { StrainTarget } from "@/lib/engine/strain-target";
 import { recoveryBand } from "@/lib/ui/recovery";
 import { weightHint } from "@/lib/ui/weight-hint";
 import { syncDue } from "@/lib/whoop/ensure-fresh";
-import { connectCopy, getWearable } from "@/lib/wearable";
+import { connectCopy, getWearable, type Wearable } from "@/lib/wearable";
 import { addDays, localDate, weekStart } from "@/lib/log/dates";
 import { Icon } from "@/components/icon";
 import { MiniRing } from "@/components/mini-ring";
@@ -22,6 +22,7 @@ import { RecoveryRing } from "@/components/recovery-ring";
 import { TabBar } from "@/components/tab-bar";
 import { Cap, Card, Page, PageGlow, StatChip } from "@/components/ui/ui";
 import styles from "./today.module.css";
+import { ActivityRing } from "./activity-ring";
 import { TodayFuel } from "./today-fuel";
 import { TodayTraining } from "./today-training";
 import { WearableSync } from "./wearable-sync";
@@ -41,7 +42,7 @@ export default function TodayPage({ searchParams }: { searchParams: SearchParams
             <Icon name="settings" size={20} />
           </Link>
         </header>
-        <Suspense fallback={<TodaySkeleton strain={getWearable().hasStrain} recoveryLabel={getWearable().recoveryLabel} />}>
+        <Suspense fallback={<TodaySkeleton wearable={getWearable()} />}>
           <TodayContent searchParams={searchParams} />
         </Suspense>
       </Page>
@@ -121,7 +122,7 @@ async function TodayContent({ searchParams }: { searchParams: SearchParams }) {
         )}
       </nav>
       {past ? null : <Banner connection={t.connection} />}
-      <div className={show.strain ? styles.rings : `${styles.rings} ${styles.ringsTwo}`}>
+      <div className={show.strain || wearable.hasActivity ? styles.rings : `${styles.rings} ${styles.ringsTwo}`}>
         <SleepRing t={t} />
         <div>
           <RecoveryRing
@@ -135,6 +136,7 @@ async function TodayContent({ searchParams }: { searchParams: SearchParams }) {
           </p>
         </div>
         {show.strain ? <StrainRing t={t} target={target} /> : null}
+        {wearable.hasActivity ? <ActivityRing activity={t.activity} /> : null}
       </div>
       <div className={styles.chips}>
         <HrvChip t={t} />
@@ -251,21 +253,22 @@ function WeightChip({ t }: { t: TodaySummary }) {
   return <StatChip label="Weight" icon="scale" value={value} hint={weightHint(w)} href="/log#weight" />;
 }
 
-/** `strain` comes from the wearable alone: plan settings aren't loaded yet. */
-function TodaySkeleton({ strain, recoveryLabel }: { strain: boolean; recoveryLabel: string }) {
+/** The rings come from the wearable alone: plan settings aren't loaded yet. */
+function TodaySkeleton({ wearable }: { wearable: Pick<Wearable, "hasStrain" | "hasActivity" | "recoveryLabel"> }) {
+  const third = wearable.hasStrain ? "Strain" : wearable.hasActivity ? "Activity" : null;
   return (
     <div aria-busy="true">
       <p className={styles.meta}>&nbsp;</p>
-      <div className={strain ? styles.rings : `${styles.rings} ${styles.ringsTwo}`}>
+      <div className={third ? styles.rings : `${styles.rings} ${styles.ringsTwo}`}>
         <div className={styles.miniRing}>
           <MiniRing label="Sleep" value={null} max={100} display="" tone="sleep" band={null} pendingLabel="Loading" />
           <p className={styles.ringCap}>Sleep</p>
         </div>
-        <RecoveryRing score={null} band={null} pendingLabel="Loading" label={recoveryLabel} />
-        {strain ? (
+        <RecoveryRing score={null} band={null} pendingLabel="Loading" label={wearable.recoveryLabel} />
+        {third ? (
           <div className={styles.miniRing}>
-            <MiniRing label="Strain" value={null} max={STRAIN_MAX} display="" tone="strain" band={null} pendingLabel="Loading" />
-            <p className={styles.ringCap}>Strain</p>
+            <MiniRing label={third} value={null} max={STRAIN_MAX} display="" tone="strain" band={null} pendingLabel="Loading" />
+            <p className={styles.ringCap}>{third}</p>
           </div>
         ) : null}
       </div>

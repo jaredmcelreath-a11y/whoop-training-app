@@ -332,7 +332,7 @@
 
 /* ---- rings ---------------------------------------------------------------- */
 
-/* Recovery stays the large center ring; sleep and strain sit smaller on either side. */
+/* Recovery stays the large center ring; sleep and strain (or Oura activity) sit smaller on either side. */
 .rings {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr) minmax(0, 1fr);
@@ -340,7 +340,7 @@
   gap: 6px;
 }
 
-/* Without a strain ring: sleep and recovery side by side, centered. */
+/* Without a third ring: sleep and recovery side by side, centered. */
 .ringsTwo {
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr);
   max-width: 80%;
