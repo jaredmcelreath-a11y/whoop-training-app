@@ -39,6 +39,11 @@
   display: none;
 }
 
+/* Lagoon keeps its own glow; the recovery band shows in the ring and its label. */
+html[data-theme="lagoon"] .glowLayer:not([data-glow="none"]) {
+  background: radial-gradient(60% 100% at 50% 0%, var(--glow) 0%, transparent 100%);
+}
+
 .back {
   display: inline-flex;
   align-items: center;
@@ -74,6 +79,11 @@
   ),
   var(--bg);
   border-color: color-mix(in srgb, var(--accent) 32%, transparent);
+}
+
+/* Tinting with Lagoon's dark accent looks muddy, so its hot card uses the glow. */
+html[data-theme="lagoon"] .card[data-hot="true"] {
+  background: linear-gradient(135deg, color-mix(in srgb, var(--glow) 50%, var(--on-accent)), var(--on-accent));
 }
 
 .card[data-link="true"] {

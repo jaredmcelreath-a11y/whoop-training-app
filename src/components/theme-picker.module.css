@@ -1,6 +1,6 @@
 .group {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px;
 }
 
@@ -9,8 +9,10 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  gap: 6px;
   min-height: 48px;
+  padding: 0 4px;
+  font-size: 14px;
   border-radius: 14px;
   border: 1px solid var(--line);
   background: var(--card);
@@ -25,6 +27,7 @@
 }
 
 .swatch {
+  flex: none;
   width: 18px;
   height: 18px;
   border-radius: 50%;

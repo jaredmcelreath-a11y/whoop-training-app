@@ -35,6 +35,39 @@
   color-scheme: dark;
 }
 
+[data-theme="lagoon"] {
+  --bg: #edf6f9;
+  --glow: #8fdbea;
+  --card: rgba(255,255,255,.79);
+  --card2: #d5e7ed;
+  --line: #c2dae2;
+  --text: #0d2129;
+  --sub: #3f5a63;
+  --accent: #075c70;
+  --good: #0e7558;
+  --caution: #8a5a00;
+  --low: #bb3038;
+  --info: #1b62b8;
+  --sleep: #6350c8;
+  --on-accent: #ffffff;
+  color-scheme: light;
+}
+
+/* APP_ACCENT (inline on <html>) is picked for the dark themes; on a light page it could be unreadable. */
+html[data-theme="lagoon"] {
+  --accent: #075c70 !important;
+}
+
+/* The installed iOS app draws white status bar text over the page, so give it a dark strip. Zero height elsewhere. */
+html[data-theme="lagoon"] body::before {
+  content: "";
+  position: fixed;
+  inset: 0 0 auto;
+  height: env(safe-area-inset-top);
+  z-index: 20;
+  background: var(--accent);
+}
+
 * {
   box-sizing: border-box;
   margin: 0;

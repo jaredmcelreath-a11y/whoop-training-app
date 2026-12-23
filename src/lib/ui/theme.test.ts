@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { PALETTES, THEMES, TOKENS, contrastRatio, resolveTheme, themeColor, type Theme } from "./theme";
 
 const SRC = join(process.cwd(), "src");
-const GLOBALS = readFileSync(join(SRC, "app", "globals.css"), "utf8");
+const GLOBALS = readFileSync(join(SRC, "app", "globals.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
 
 function walk(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {
@@ -37,11 +37,12 @@ describe("themeColor", () => {
   it("is each palette's background", () => {
     expect(themeColor("dark")).toBe("#0b0e12");
     expect(themeColor("espresso")).toBe("#1e1712");
+    expect(themeColor("lagoon")).toBe("#edf6f9");
   });
 });
 
 describe("globals.css matches the palettes", () => {
-  const selectors: Record<Theme, string> = { dark: '[data-theme="dark"]', espresso: '[data-theme="espresso"]' };
+  const selectors: Record<Theme, string> = { dark: '[data-theme="dark"]', espresso: '[data-theme="espresso"]', lagoon: '[data-theme="lagoon"]' };
   for (const theme of THEMES) {
     it(`declares every ${theme} token with the palette value`, () => {
       const block = blockFor(selectors[theme]);
@@ -53,6 +54,31 @@ describe("globals.css matches the palettes", () => {
   }
   it("applies dark at :root so the page is dark before any script runs", () => {
     expect(blockFor(":root")).toBe(blockFor('[data-theme="dark"]'));
+  });
+});
+
+describe("lagoon, the light theme", () => {
+  const p = PALETTES.lagoon;
+  const UI = readFileSync(join(SRC, "components", "ui", "ui.module.css"), "utf8");
+
+  it("switches form controls to light", () => {
+    expect(blockFor('[data-theme="lagoon"]')).toContain("color-scheme: light;");
+  });
+  it("keeps its own accent over APP_ACCENT, which is picked for dark backgrounds", () => {
+    expect(blockFor('html[data-theme="lagoon"]')).toContain(`--accent: ${p.accent} !important;`);
+  });
+  it("backs iOS's white status bar text with a color that text reads on", () => {
+    expect(blockFor('html[data-theme="lagoon"] body::before')).toMatch(/height: env\(safe-area-inset-top\);[^}]*background: var\(--accent\);/);
+    expect(contrastRatio("#ffffff", p.accent, p.bg)).toBeGreaterThanOrEqual(4.5);
+  });
+  it("text reads on the brightest part of the glow", () => {
+    for (const t of ["text", "sub", "accent"] as const) expect(contrastRatio(p[t], p.glow, p.bg), t).toBeGreaterThanOrEqual(4.5);
+  });
+  it("keeps the aqua glow whatever the recovery band", () => {
+    expect(UI).toMatch(/html\[data-theme="lagoon"\] \.glowLayer:not\(\[data-glow="none"\]\)\s*\{[^}]*var\(--glow\)/);
+  });
+  it("ring and bar fills stand out from their track", () => {
+    for (const t of ["good", "caution", "low", "info", "sleep"] as const) expect(contrastRatio(p[t], p.card2, p.bg), t).toBeGreaterThanOrEqual(3);
   });
 });
 

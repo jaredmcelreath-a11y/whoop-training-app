@@ -25,7 +25,7 @@ function applyTheme(t: Theme) {
   listeners.forEach((l) => l());
 }
 
-/** Dark / Espresso switch. The choice is per device (localStorage) and applies instantly. */
+/** Theme switch. The choice is per device (localStorage) and applies instantly. */
 export function ThemePicker() {
   const theme = useSyncExternalStore(subscribe, currentTheme, () => "dark" as Theme);
 

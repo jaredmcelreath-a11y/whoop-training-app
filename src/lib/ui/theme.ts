@@ -1,11 +1,11 @@
 /**
- * The app's two color themes. This module is the source of truth for the palettes;
+ * The app's color themes: Dark and Espresso, and Lagoon, the light one. This module is the source of truth for the palettes;
  * src/app/globals.css declares the same values (a test keeps them identical).
  */
-export type Theme = "dark" | "espresso";
+export type Theme = "dark" | "espresso" | "lagoon";
 
-export const THEMES: readonly Theme[] = ["dark", "espresso"];
-export const THEME_LABEL: Record<Theme, string> = { dark: "Dark", espresso: "Espresso" };
+export const THEMES: readonly Theme[] = ["dark", "espresso", "lagoon"];
+export const THEME_LABEL: Record<Theme, string> = { dark: "Dark", espresso: "Espresso", lagoon: "Lagoon" };
 export const THEME_STORAGE_KEY = "theme";
 
 export const TOKENS = [
@@ -58,6 +58,22 @@ export const PALETTES: Record<Theme, Record<Token, string>> = {
     info: "#9bb8c9",
     sleep: "#b7a6d6",
     "on-accent": "#1e1712",
+  },
+  lagoon: {
+    bg: "#edf6f9",
+    glow: "#8fdbea",
+    card: "rgba(255,255,255,.79)",
+    card2: "#d5e7ed",
+    line: "#c2dae2",
+    text: "#0d2129",
+    sub: "#3f5a63",
+    accent: "#075c70",
+    good: "#0e7558",
+    caution: "#8a5a00",
+    low: "#bb3038",
+    info: "#1b62b8",
+    sleep: "#6350c8",
+    "on-accent": "#ffffff",
   },
 };
 

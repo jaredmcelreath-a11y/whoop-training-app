@@ -34,7 +34,7 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     // The theme script sets data-theme before first paint, so React must not fight it.
-    // APP_ACCENT (a validated #rrggbb) overrides the stylesheet accent in both themes.
+    // APP_ACCENT (a validated #rrggbb) overrides the stylesheet accent in the dark themes.
     <html
       lang="en"
       data-theme="dark"

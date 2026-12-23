@@ -21,6 +21,11 @@
   pointer-events: auto;
 }
 
+/* Dark text scrolling under the bar shows through more on a light page. */
+html[data-theme="lagoon"] .tabsInner {
+  background: color-mix(in srgb, var(--bg) 95%, transparent);
+}
+
 .tab,
 .tabLink,
 .tabActive {

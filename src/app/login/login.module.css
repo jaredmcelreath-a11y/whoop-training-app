@@ -10,6 +10,12 @@
   margin: 0 auto 10px;
 }
 
+/* The mark's lettering is near-white, so the light theme sets it on a dark tile. */
+html[data-theme="lagoon"] .logo {
+  border-radius: 24px;
+  background: var(--text);
+}
+
 .name {
   font-size: 32px;
   font-weight: 800;
